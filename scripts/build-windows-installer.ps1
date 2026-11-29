@@ -30,10 +30,11 @@ if ($LASTEXITCODE -ne 0) {
 
 & $vpk pack `
     --packId Playlab.Launcher `
-    --packTitle "Playlab Launcher" `
+    --packTitle "ON FIRE Launcher" `
     --packVersion $Version `
     --packDir $publishDirectory `
     --mainExe Plataforma.Launcher.exe `
+    --icon (Join-Path (Split-Path -Parent $PSScriptRoot) "src\Plataforma.Launcher\Assets\on-fire-logo.ico") `
     --runtime win-x64 `
     --channel win-x64 `
     --outputDir $releaseDirectory

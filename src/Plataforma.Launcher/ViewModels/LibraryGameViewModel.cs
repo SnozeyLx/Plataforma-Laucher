@@ -1,76 +1,142 @@
-using CommunityToolkit.Mvvm.ComponentModel;
 using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Plataforma.Launcher.ViewModels;
 
-public partial class LibraryGameViewModel : ViewModelBase
+public partial class LibraryGameViewModel : ObservableObject
 {
     [ObservableProperty]
-    public partial string Title { get; set; } = string.Empty;
+    private string title = string.Empty;
 
     [ObservableProperty]
-    public partial string Slug { get; set; } = string.Empty;
+    private string slug = string.Empty;
 
     [ObservableProperty]
-    public partial string Description { get; set; } = string.Empty;
+    private string description = string.Empty;
 
     [ObservableProperty]
-    public partial string Genre { get; set; } = string.Empty;
+    private string genre = string.Empty;
 
     [ObservableProperty]
-    public partial string Status { get; set; } = "Pronto para jogar";
+    private string studioName = "ON FIRE Studio";
 
     [ObservableProperty]
-    public partial string LastPlayed { get; set; } = "Primeira vez";
+    private string studioSlug = string.Empty;
 
     [ObservableProperty]
-    public partial string PlayTime { get; set; } = "0 horas";
+    private string coverInitial = "O";
 
     [ObservableProperty]
-    public partial string InstalledVersion { get; set; } = "Não instalado";
+    private string coverAccentHex = "#F97316";
 
     [ObservableProperty]
-    public partial bool IsInstalled { get; set; }
+    private string status = "Na biblioteca";
 
     [ObservableProperty]
-    public partial bool IsWindowsBuildAvailable { get; set; }
+    private string lastPlayed = "Nunca jogado";
 
     [ObservableProperty]
-    public partial bool IsWebGlBuildAvailable { get; set; }
+    private string playTime = "0 h";
 
     [ObservableProperty]
-    public partial bool IsExecutableSelectionRequired { get; set; }
+    private string installedVersion = "Web";
 
     [ObservableProperty]
-    public partial string? SelectedExecutablePath { get; set; }
+    private string? lastLaunchedPlatform;
+
+    [ObservableProperty]
+    private bool isOwned;
+
+    [ObservableProperty]
+    private bool isInstalled;
+
+    [ObservableProperty]
+    private bool isWindowsBuildAvailable;
+
+    [ObservableProperty]
+    private bool isWebGlBuildAvailable;
+
+    [ObservableProperty]
+    private bool isFavorite;
+
+    [ObservableProperty]
+    private bool isDownloading;
+
+    [ObservableProperty]
+    private double downloadPercent;
+
+    [ObservableProperty]
+    private string downloadProgressText = string.Empty;
+
+    [ObservableProperty]
+    private bool isExecutableSelectionRequired;
+
+    [ObservableProperty]
+    private string? selectedExecutablePath;
+
+    [ObservableProperty]
+    private string minRequirementsSummary = "Windows 10/11 64-bit · 8 GB RAM · DirectX 11";
+
+    [ObservableProperty]
+    private string recRequirementsSummary = "Windows 11 64-bit · 16 GB RAM · SSD 10 GB";
 
     public ObservableCollection<string> ExecutableCandidates { get; } = [];
 
-    public bool CanLaunchInstalledBuild =>
-        IsInstalled && !string.IsNullOrWhiteSpace(SelectedExecutablePath);
+    public bool HasStudioSlug => !string.IsNullOrWhiteSpace(StudioSlug);
+
+    public string FavoriteGlyph => IsFavorite ? "★" : "☆";
+
+    public string PlayActionLabel => IsInstalled ? "Jogar Instalado" : "Baixar e Instalar";
+
+    public bool CanDownloadWindows => IsOwned && IsWindowsBuildAvailable && !IsDownloading;
+
+    public bool CanPlayWebGl => IsOwned && IsWebGlBuildAvailable;
+
+    partial void OnIsFavoriteChanged(bool value) => OnPropertyChanged(nameof(FavoriteGlyph));
 
     partial void OnIsInstalledChanged(bool value)
     {
-        OnPropertyChanged(nameof(CanLaunchInstalledBuild));
+        OnPropertyChanged(nameof(PlayActionLabel));
+        OnPropertyChanged(nameof(CanDownloadWindows));
     }
 
-    partial void OnSelectedExecutablePathChanged(string? value)
+    partial void OnIsDownloadingChanged(bool value) => OnPropertyChanged(nameof(CanDownloadWindows));
+
+    partial void OnIsOwnedChanged(bool value)
     {
-        OnPropertyChanged(nameof(CanLaunchInstalledBuild));
+        OnPropertyChanged(nameof(CanDownloadWindows));
+        OnPropertyChanged(nameof(CanPlayWebGl));
     }
 
-    public static LibraryGameViewModel CreateTemplate()
+    partial void OnIsWindowsBuildAvailableChanged(bool value) => OnPropertyChanged(nameof(CanDownloadWindows));
+
+    partial void OnIsWebGlBuildAvailableChanged(bool value) => OnPropertyChanged(nameof(CanPlayWebGl));
+
+    partial void OnStudioSlugChanged(string value) => OnPropertyChanged(nameof(HasStudioSlug));
+
+    public bool MatchesFilter(string filterTab, string searchQuery)
     {
-        return new LibraryGameViewModel
+        var matchesTab = filterTab switch
         {
-            Title = "Dash & Crash",
-            Slug = "dash-and-crash",
-            Genre = "Ação / Corrida",
-            Description = "Modelo visual para a página de lançamento. Este template será usado para apresentar detalhes, builds, conquistas e ações do jogo.",
-            Status = "Disponível",
-            LastPlayed = "Nunca iniciado",
-            PlayTime = "0 horas",
-            InstalledVersion = "1.0.0"
+            "Instalados" => IsInstalled,
+            "Downloads" => IsDownloading || (IsOwned && IsWindowsBuildAvailable && !IsInstalled),
+            "Favoritos" => IsFavorite,
+            _ => true
         };
+
+        if (!matchesTab)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(searchQuery))
+        {
+            return true;
+        }
+
+        var needle = searchQuery.Trim();
+        return Title.Contains(needle, StringComparison.OrdinalIgnoreCase)
+               || Genre.Contains(needle, StringComparison.OrdinalIgnoreCase)
+               || StudioName.Contains(needle, StringComparison.OrdinalIgnoreCase);
     }
 }

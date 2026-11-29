@@ -3,644 +3,1860 @@
         xmlns:vm="using:Plataforma.Launcher.ViewModels"
         x:Class="Plataforma.Launcher.Views.MainWindow"
         x:DataType="vm:MainViewModel"
-        Icon="/Assets/logo_teste.ico"
-        Title="Plataforma Launcher"
-        Width="1120"
-        Height="720"
-        MinWidth="820"
-        MinHeight="560"
-        Background="#090B10"
-        TransparencyLevelHint="None">
+        x:CompileBindings="False"
+        Title="ON FIRE Launcher"
+        Icon="avares://Plataforma.Launcher/Assets/on-fire-logo.ico"
+        Width="1360"
+        Height="860"
+        MinWidth="1120"
+        MinHeight="720"
+        WindowStartupLocation="CenterScreen"
+        Background="#0A0E17"
+        Foreground="#F8FAFC">
+
     <Window.Styles>
-        <Style Selector="TextBlock">
-            <Setter Property="Foreground" Value="#F4F6FB" />
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="#F97316"/>
+            <Setter Property="Foreground" Value="#0A0E17"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="16,10"/>
+            <Setter Property="Cursor" Value="Hand"/>
         </Style>
-        <Style Selector="Button">
-            <Setter Property="Foreground" Value="#F4F6FB" />
-            <Setter Property="Background" Value="#222631" />
-            <Setter Property="BorderBrush" Value="#343946" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="7" />
-            <Setter Property="Padding" Value="14,9" />
+        <Style Selector="Button.primary:pointerover">
+            <Setter Property="Background" Value="#FB923C"/>
         </Style>
-        <Style Selector="TextBox">
-            <Setter Property="Background" Value="#151821" />
-            <Setter Property="BorderBrush" Value="#303543" />
-            <Setter Property="Foreground" Value="#F4F6FB" />
-            <Setter Property="CornerRadius" Value="7" />
-            <Setter Property="Padding" Value="12,10" />
+
+        <Style Selector="Button.secondary">
+            <Setter Property="Background" Value="#162033"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="BorderBrush" Value="#1F2937"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="14,9"/>
+            <Setter Property="Cursor" Value="Hand"/>
         </Style>
-        <Style Selector="ListBox">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
+        <Style Selector="Button.secondary:pointerover">
+            <Setter Property="Background" Value="#1E293B"/>
+            <Setter Property="BorderBrush" Value="#38BDF8"/>
+        </Style>
+
+        <Style Selector="Button.ghost">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#94A3B8"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.ghost:pointerover">
+            <Setter Property="Background" Value="#162033"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+        </Style>
+
+        <Style Selector="Button.nav">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#CBD5E1"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.nav:pointerover">
+            <Setter Property="Background" Value="#162033"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+        </Style>
+
+        <Style Selector="TextBox.input">
+            <Setter Property="Background" Value="#0A0E17"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="BorderBrush" Value="#1F2937"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12,10"/>
+        </Style>
+        <Style Selector="TextBox.input:focus">
+            <Setter Property="BorderBrush" Value="#F97316"/>
         </Style>
     </Window.Styles>
 
     <Grid>
-        <Grid IsVisible="{Binding !IsAuthenticated}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="420" />
-            </Grid.ColumnDefinitions>
-            <Border Margin="24"
+        <!-- ================================================================
+             1. PRE-LOGIN SHELL (UNAUTHENTICATED)
+             ================================================================ -->
+        <Grid IsVisible="{Binding !IsAuthenticated}" Background="#0A0E17">
+            <Border Width="440"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Center"
+                    Background="#111827"
+                    BorderBrush="#1F2937"
+                    BorderThickness="1"
                     CornerRadius="16"
-                    Background="#11151D"
-                    Padding="48">
-                <StackPanel VerticalAlignment="Center" Spacing="12">
-                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,0,0,8">
-                        <Image Source="/Assets/logo_teste.png"
-                               Width="72"
-                               Height="72"
-                               Stretch="Uniform" />
-                        <StackPanel VerticalAlignment="Center" Spacing="3">
-                            <TextBlock FontSize="14" FontWeight="SemiBold" Foreground="#8D96A8" Text="PLAYLAB" />
-                            <TextBlock FontSize="11" Foreground="#AEB5C4" Text="Launcher" />
+                    Padding="32">
+                <StackPanel Spacing="18">
+                    <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Center">
+                        <Image Source="avares://Plataforma.Launcher/Assets/on-fire-logo.png"
+                               Width="52"
+                               Height="52"/>
+                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="ON" FontSize="24" FontWeight="Black" Foreground="#F8FAFC"/>
+                                <TextBlock Text="FIRE" FontSize="24" FontWeight="Black" Foreground="#F97316"/>
+                            </StackPanel>
+                            <TextBlock Text="DESKTOP LAUNCHER · WINDOWS"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       LetterSpacing="1.2"
+                                       Foreground="#38BDF8"/>
                         </StackPanel>
                     </StackPanel>
-                    <TextBlock FontSize="42" FontWeight="Bold" Text="Sua biblioteca," />
-                    <TextBlock FontSize="42" FontWeight="Bold" Foreground="#7C8CFF" Text="sempre disponível." />
-                    <TextBlock Margin="0,12,0,0"
-                               MaxWidth="520"
-                               HorizontalAlignment="Left"
-                               TextWrapping="Wrap"
-                               Foreground="#AEB5C4"
-                               Text="Acesse seus jogos, acompanhe suas sessões e organize a experiência da plataforma em um único launcher." />
-                </StackPanel>
-            </Border>
 
-            <Border Grid.Column="1"
-                    Background="#0D1016"
-                    BorderBrush="#202430"
-                    BorderThickness="1,0,0,0"
-                    Padding="48">
-                <StackPanel Width="324"
-                            Spacing="16"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center">
-                    <TextBlock FontSize="28" FontWeight="Bold" Text="Entrar" />
-                    <TextBlock Foreground="#AEB5C4" Text="Use sua conta da plataforma." />
-                    <TextBox PlaceholderText="E-mail"
-                             Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}"
-                             IsEnabled="{Binding !IsBusy}" />
-                    <CheckBox Content="Lembrar meu e-mail"
-                              IsChecked="{Binding RememberEmail}"
-                              IsEnabled="{Binding !IsBusy}" />
-                    <TextBox PlaceholderText="Senha"
-                             PasswordChar="*"
-                             Text="{Binding Password, UpdateSourceTrigger=PropertyChanged}"
-                             IsEnabled="{Binding !IsBusy}" />
-                    <Button Content="Esqueceu a senha?"
-                            HorizontalAlignment="Left"
-                            IsEnabled="{Binding !IsBusy}"
-                            Command="{Binding ForgotPasswordCommand}"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            Foreground="#AEB5C4"
-                            Padding="0,4" />
-                    <TextBlock Foreground="#FF7A82"
+                    <TextBlock Text="Entre com sua conta ON FIRE para jogar no Desktop ou abrir builds WebGL."
                                TextWrapping="Wrap"
-                               IsVisible="{Binding HasError}"
-                               Text="{Binding ErrorMessage}" />
-                    <TextBlock Foreground="#AEB5C4"
-                               TextWrapping="Wrap"
-                               IsVisible="{Binding HasStatusMessage}"
-                               Text="{Binding StatusMessage}" />
-                    <TextBlock Foreground="#AEB5C4"
-                               TextWrapping="Wrap"
-                               IsVisible="{Binding HasLauncherUpdateStatusMessage}"
-                               Text="{Binding LauncherUpdateStatusMessage}" />
-                    <ProgressBar Maximum="100"
-                                 Value="{Binding LauncherUpdateProgress}"
-                                 IsVisible="{Binding IsCheckingForLauncherUpdates}"
-                                 Height="3"
-                                 Foreground="#7C8CFF" />
-                    <Button Content="Entrar na plataforma"
+                               TextAlignment="Center"
+                               FontSize="13"
+                               Foreground="#94A3B8"/>
+
+                    <Border IsVisible="{Binding IsLauncherUpdateAvailable}"
+                            Background="#162033"
+                            BorderBrush="#38BDF8"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right"
+                                    Classes="primary"
+                                    Padding="10,6"
+                                    Content="Atualizar"
+                                    Command="{Binding DownloadAndApplyUpdateCommand}"/>
+                            <TextBlock Text="{Binding LauncherUpdateMessage}"
+                                       VerticalAlignment="Center"
+                                       FontSize="12"
+                                       Foreground="#F8FAFC"/>
+                        </DockPanel>
+                    </Border>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="E-MAIL" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                        <TextBox Classes="input"
+                                 PlaceholderText="voce@exemplo.com"
+                                 Text="{Binding Email}"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="SENHA" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                        <TextBox Classes="input"
+                                 PasswordChar="•"
+                                 PlaceholderText="Sua senha ON FIRE"
+                                 Text="{Binding Password}"/>
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <CheckBox Content="Lembrar meu e-mail"
+                                  IsChecked="{Binding RememberEmail}"
+                                  Foreground="#CBD5E1"/>
+                        <Button Grid.Column="1"
+                                Classes="ghost"
+                                Padding="6,4"
+                                Content="Esqueci minha senha"
+                                Foreground="#38BDF8"
+                                Command="{Binding ForgotPasswordCommand}"/>
+                    </Grid>
+
+                    <Border IsVisible="{Binding HasError}"
+                            Background="#2A1215"
+                            BorderBrush="#EF4444"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12">
+                        <TextBlock Text="{Binding ErrorMessage}"
+                                   TextWrapping="Wrap"
+                                   FontSize="12"
+                                   Foreground="#FCA5A5"/>
+                    </Border>
+
+                    <Border IsVisible="{Binding HasStatus}"
+                            Background="#102438"
+                            BorderBrush="#38BDF8"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12">
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   TextWrapping="Wrap"
+                                   FontSize="12"
+                                   Foreground="#BAE6FD"/>
+                    </Border>
+
+                    <Button Classes="primary"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
-                            IsEnabled="{Binding !IsBusy}"
-                            Command="{Binding LoginCommand}"
-                            Background="#6574F7" />
-                    <ProgressBar IsIndeterminate="True"
-                                 IsVisible="{Binding IsBusy}"
-                                 Height="3"
-                                 Foreground="#7C8CFF" />
+                            Padding="16,12"
+                            Content="Entrar na ON FIRE"
+                            IsDefault="True"
+                            Command="{Binding LoginCommand}"/>
+
+                    <TextBlock Text="Cadastro e checkout web permanecem disponíveis em plataforma.crefeed.com.br"
+                               TextAlignment="Center"
+                               FontSize="11"
+                               Foreground="#64748B"/>
                 </StackPanel>
             </Border>
         </Grid>
 
-        <Grid IsVisible="{Binding IsAuthenticated}"
-              ColumnDefinitions="220,*">
-            <Border Background="#0D1016"
-                    BorderBrush="#202430"
-                    BorderThickness="0,0,1,0"
-                    Padding="16">
-                <Grid RowDefinitions="Auto,Auto,*,Auto">
-                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="8,8,8,20">
-                        <Image Source="/Assets/logo_teste.png"
-                               Width="42"
-                               Height="42"
-                               Stretch="Uniform" />
-                        <StackPanel VerticalAlignment="Center" Spacing="3">
-                            <TextBlock FontSize="13" FontWeight="Bold" Foreground="#7C8CFF" Text="PLAYLAB" />
-                            <TextBlock FontSize="18" FontWeight="Bold" Text="Launcher" />
+        <!-- ================================================================
+             2. AUTHENTICATED ON FIRE DESKTOP SHELL
+             ================================================================ -->
+        <Grid IsVisible="{Binding IsAuthenticated}" RowDefinitions="58,*,Auto">
+            <!-- ROW 0: TOP BAR -->
+            <Border Grid.Row="0"
+                    Background="#111827"
+                    BorderBrush="#1F2937"
+                    BorderThickness="0,0,0,1"
+                    Padding="18,0">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Image Source="avares://Plataforma.Launcher/Assets/on-fire-logo.png"
+                               Width="30"
+                               Height="30"/>
+                        <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <TextBlock Text="ON" FontSize="17" FontWeight="Black" Foreground="#F8FAFC"/>
+                            <TextBlock Text="FIRE" FontSize="17" FontWeight="Black" Foreground="#F97316"/>
                         </StackPanel>
-                    </StackPanel>
-
-                    <StackPanel Grid.Row="1" Spacing="6" Margin="0,0,0,12">
-                        <Button Content="Biblioteca"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left"
-                                Command="{Binding ShowLibraryCommand}"
-                                Background="#6574F7" />
-                        <Button Content="Loja"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left"
-                                Command="{Binding ShowStoreCommand}" />
-                    </StackPanel>
-
-                    <ListBox Grid.Row="2"
-                             ItemsSource="{Binding PurchasedGames}"
-                             SelectedItem="{Binding SelectedGame}"
-                             Padding="0">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Border Margin="0,0,0,8"
-                                        Padding="10"
-                                        CornerRadius="8"
-                                        Background="#151923">
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <Border Width="42"
-                                                Height="42"
-                                                CornerRadius="7"
-                                                Background="#151923">
-                                            <Image Source="/Assets/logo_teste.png"
-                                                   Width="42"
-                                                   Height="42"
-                                                   Stretch="Uniform" />
-                                        </Border>
-                                        <StackPanel VerticalAlignment="Center" Spacing="2">
-                                            <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
-                                            <TextBlock FontSize="11" Foreground="#929AAA" Text="{Binding Status}" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-
-                    <Grid Grid.Row="3"
-                          ColumnDefinitions="38,*,Auto"
-                          Margin="4">
-                        <Button Width="38"
-                                Height="38"
-                                Padding="0"
-                                CornerRadius="19"
-                                Background="#6574F7"
-                                Command="{Binding OpenProfileCommand}">
-                            <TextBlock HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"
+                        <Border Background="#162033"
+                                BorderBrush="#1F2937"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Padding="8,3"
+                                Margin="6,0,0,0"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="DESKTOP LAUNCHER"
+                                       FontSize="10"
                                        FontWeight="Bold"
-                                       FontSize="18"
-                                       Text="{Binding ProfileIconGlyph}" />
-                        </Button>
-                        <Button Grid.Column="1"
-                                Margin="8,0"
-                                Padding="0"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left"
-                                Background="Transparent"
-                                BorderThickness="0"
-                                Command="{Binding OpenProfileCommand}">
-                            <StackPanel VerticalAlignment="Center" Spacing="2">
-                                <TextBlock FontSize="11" Foreground="#929AAA" Text="Conectado" />
-                                <TextBlock MaxWidth="88"
-                                           FontSize="12"
-                                           TextTrimming="CharacterEllipsis"
-                                           Text="{Binding PlayerName}" />
+                                       Foreground="#38BDF8"/>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Status Banner in Top Center -->
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                Spacing="10"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center">
+                        <Border IsVisible="{Binding HasStatus}"
+                                Background="#162033"
+                                BorderBrush="#38BDF8"
+                                BorderThickness="1"
+                                CornerRadius="14"
+                                Padding="12,4">
+                            <TextBlock Text="{Binding StatusMessage}"
+                                       FontSize="12"
+                                       Foreground="#E0F2FE"/>
+                        </Border>
+                        <Border IsVisible="{Binding HasError}"
+                                Background="#2A1215"
+                                BorderBrush="#EF4444"
+                                BorderThickness="1"
+                                CornerRadius="14"
+                                Padding="12,4">
+                            <TextBlock Text="{Binding ErrorMessage}"
+                                       FontSize="12"
+                                       Foreground="#FCA5A5"/>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Right Header Actions -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button IsVisible="{Binding IsLauncherUpdateAvailable}"
+                                Classes="primary"
+                                Padding="10,6"
+                                Content="Atualizar Launcher"
+                                Command="{Binding DownloadAndApplyUpdateCommand}"/>
+
+                        <Button Classes="secondary"
+                                Padding="10,6"
+                                Content="↻ Sincronizar"
+                                Command="{Binding RefreshAllCommand}"/>
+
+                        <Button Classes="secondary"
+                                Padding="10,6"
+                                Command="{Binding ToggleNotificationsDrawerCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="🔔"/>
+                                <TextBlock Text="Alertas" FontSize="12"/>
+                                <Border IsVisible="{Binding HasUnreadNotifications}"
+                                        Background="#F97316"
+                                        CornerRadius="10"
+                                        Padding="6,1">
+                                    <TextBlock Text="{Binding UnreadNotificationsCount}"
+                                               FontSize="10"
+                                               FontWeight="Bold"
+                                               Foreground="#0A0E17"/>
+                                </Border>
                             </StackPanel>
                         </Button>
-                        <Button Grid.Column="2"
-                                Width="32"
-                                Height="32"
-                                Padding="0"
-                                CornerRadius="16"
-                                Content="↪"
-                                ToolTip.Tip="Sair"
-                                IsEnabled="{Binding !IsBusy}"
-                                Command="{Binding LogoutCommand}" />
-                    </Grid>
+
+                        <Button Classes="secondary"
+                                Padding="10,6"
+                                Content="💬 Social"
+                                Command="{Binding ToggleSocialDrawerCommand}"/>
+
+                        <Border Background="#162033"
+                                BorderBrush="#1F2937"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="10,5">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Border Width="22"
+                                        Height="22"
+                                        CornerRadius="11"
+                                        Background="{Binding SelectedProfileAvatarHex}">
+                                    <TextBlock Text="{Binding GreetingInitial}"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               FontSize="11"
+                                               FontWeight="Bold"
+                                               Foreground="#0A0E17"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding GreetingTitle}"
+                                               FontSize="12"
+                                               FontWeight="SemiBold"
+                                               Foreground="#F8FAFC"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Button Classes="ghost"
+                                Content="Sair"
+                                Foreground="#F87171"
+                                Command="{Binding LogoutCommand}"/>
+                    </StackPanel>
                 </Grid>
             </Border>
 
-            <Grid Grid.Column="1" RowDefinitions="Auto,*">
-                <Grid Margin="28,20,28,12" ColumnDefinitions="*,Auto">
-                    <StackPanel Spacing="3">
-                        <TextBlock FontSize="12"
-                                   Foreground="#929AAA"
-                                   Text="{Binding CurrentSection}" />
-                        <TextBlock FontSize="24"
-                                   FontWeight="Bold"
-                                   Text="{Binding SelectedGame.Title}"
-                                   IsVisible="{Binding IsLibrarySection}" />
-                        <TextBlock FontSize="24"
-                                   FontWeight="Bold"
-                                   Text="Loja"
-                                   IsVisible="{Binding IsStoreSection}" />
-                        <TextBlock FontSize="10"
-                                   Foreground="#AEB5C4"
-                                   IsVisible="{Binding HasLauncherUpdateStatusMessage}"
-                                   Text="{Binding LauncherUpdateStatusMessage}" />
-                        <ProgressBar Maximum="100"
-                                     Value="{Binding LauncherUpdateProgress}"
-                                     IsVisible="{Binding IsCheckingForLauncherUpdates}"
-                                     Height="3"
-                                     Foreground="#7C8CFF" />
-                    </StackPanel>
-                </Grid>
+            <!-- ROW 1: 3-COLUMN WORKSPACE -->
+            <Grid Grid.Row="1" ColumnDefinitions="232,*,Auto">
+                <!-- COL 0: SIDEBAR -->
+                <Border Grid.Column="0"
+                        Background="#111827"
+                        BorderBrush="#1F2937"
+                        BorderThickness="0,0,1,0"
+                        Padding="14,16">
+                    <Grid RowDefinitions="Auto,*,Auto">
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="NAVEGAÇÃO"
+                                       FontSize="10"
+                                       FontWeight="Bold"
+                                       LetterSpacing="1"
+                                       Foreground="#64748B"
+                                       Margin="10,0,0,6"/>
 
-                <ScrollViewer Grid.Row="1"
-                              Margin="28,0,28,28"
-                              IsVisible="{Binding IsLibrarySection}">
-                    <StackPanel Spacing="16">
-                        <Border Height="300"
-                                CornerRadius="14"
-                                ClipToBounds="True"
-                                Background="#141A24">
-                            <Grid>
-                                <Border Opacity="0.95">
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                                            <GradientStop Offset="0" Color="#252E43" />
-                                            <GradientStop Offset="0.55" Color="#171C29" />
-                                            <GradientStop Offset="1" Color="#5A64A8" />
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                </Border>
-                                <Ellipse Width="220"
-                                         Height="220"
-                                         HorizontalAlignment="Right"
-                                         VerticalAlignment="Center"
-                                         Margin="0,0,70,-40"
-                                         Fill="#6574F7"
-                                         Opacity="0.28" />
-                                <StackPanel Margin="32"
-                                            VerticalAlignment="Bottom"
-                                            Spacing="8">
-                                    <Border HorizontalAlignment="Left"
-                                            Padding="9,5"
-                                            CornerRadius="6"
-                                            Background="#6574F7">
-                                        <TextBlock FontSize="11" FontWeight="Bold" Text="LICENÇA CONFIRMADA" />
+                            <Button Classes="nav" Command="{Binding SetSectionCommand}" CommandParameter="Store">
+                                <Grid ColumnDefinitions="4,*">
+                                    <Border Width="4" Height="18" CornerRadius="2" Background="#F97316" IsVisible="{Binding IsStoreSection}"/>
+                                    <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="Loja ON FIRE" FontWeight="SemiBold"/>
+                                </Grid>
+                            </Button>
+
+                            <Button Classes="nav" Command="{Binding SetSectionCommand}" CommandParameter="Library">
+                                <Grid ColumnDefinitions="4,*">
+                                    <Border Width="4" Height="18" CornerRadius="2" Background="#F97316" IsVisible="{Binding IsLibrarySection}"/>
+                                    <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="Minha Biblioteca" FontWeight="SemiBold"/>
+                                </Grid>
+                            </Button>
+
+                            <Button Classes="nav" Command="{Binding SetSectionCommand}" CommandParameter="Downloads">
+                                <Grid ColumnDefinitions="4,*,Auto">
+                                    <Border Width="4" Height="18" CornerRadius="2" Background="#F97316" IsVisible="{Binding IsDownloadsSection}"/>
+                                    <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="Downloads" FontWeight="SemiBold"/>
+                                    <Border Grid.Column="2"
+                                            IsVisible="{Binding HasActiveDownload}"
+                                            Background="#F97316"
+                                            CornerRadius="10"
+                                            Padding="6,1">
+                                        <TextBlock Text="Ativo" FontSize="10" FontWeight="Bold" Foreground="#0A0E17"/>
                                     </Border>
-                                    <TextBlock FontSize="38" FontWeight="Bold" Text="{Binding SelectedGame.Title}" />
-                                    <TextBlock FontSize="15" Foreground="#CDD3DF" Text="{Binding SelectedGame.Genre}" />
-                                </StackPanel>
-                            </Grid>
-                        </Border>
+                                </Grid>
+                            </Button>
 
-                        <Grid ColumnDefinitions="2*,1*">
-                            <Border Margin="0,0,8,0"
-                                    Padding="22"
-                                    CornerRadius="12"
-                                    Background="#11151D"
-                                    BorderBrush="#202430"
-                                    BorderThickness="1">
-                                <StackPanel Spacing="10">
-                                    <TextBlock FontSize="18" FontWeight="Bold" Text="Sobre o jogo" />
-                                    <TextBlock Foreground="#ADB5C4"
-                                               TextWrapping="Wrap"
-                                               Text="{Binding SelectedGame.Description}" />
-                                </StackPanel>
-                            </Border>
+                            <Button Classes="nav" Command="{Binding SetSectionCommand}" CommandParameter="Community">
+                                <Grid ColumnDefinitions="4,*">
+                                    <Border Width="4" Height="18" CornerRadius="2" Background="#F97316" IsVisible="{Binding IsCommunitySection}"/>
+                                    <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="Comunidade &amp; Social" FontWeight="SemiBold"/>
+                                </Grid>
+                            </Button>
 
-                            <Border Grid.Column="1"
-                                    Margin="8,0,0,0"
-                                    Padding="22"
-                                    CornerRadius="12"
-                                    Background="#11151D"
-                                    BorderBrush="#202430"
-                                    BorderThickness="1">
-                                <StackPanel Spacing="10">
-                                    <Button Content="Baixar e instalar"
-                                            HorizontalAlignment="Stretch"
-                                            HorizontalContentAlignment="Center"
-                                            Background="#6574F7"
-                                            FontWeight="Bold"
-                                            IsEnabled="{Binding SelectedGame.IsWindowsBuildAvailable}"
-                                            Command="{Binding DownloadWindowsBuildCommand}" />
-                                    <ComboBox ItemsSource="{Binding SelectedGame.ExecutableCandidates}"
-                                              SelectedItem="{Binding SelectedGame.SelectedExecutablePath}"
-                                              IsVisible="{Binding SelectedGame.IsExecutableSelectionRequired}"
-                                              PlaceholderText="Selecione o executável principal" />
-                                    <Button Content="Jogar instalado"
-                                            HorizontalAlignment="Stretch"
-                                            HorizontalContentAlignment="Center"
-                                            IsEnabled="{Binding SelectedGame.CanLaunchInstalledBuild}"
-                                            Command="{Binding PlayInstalledBuildCommand}" />
-                                    <Button Content="Jogar no navegador"
-                                            HorizontalAlignment="Stretch"
-                                            HorizontalContentAlignment="Center"
-                                            IsEnabled="{Binding SelectedGame.IsWebGlBuildAvailable}"
-                                            Command="{Binding PlayWebGlBuildCommand}" />
-                                    <TextBlock Foreground="#929AAA"
-                                               TextWrapping="Wrap"
-                                               Text="O acesso só é liberado pela API para builds publicados." />
-                                    <TextBlock Foreground="#929AAA"
-                                               Text="{Binding SelectedGame.InstalledVersion, StringFormat='Versão {0}'}" />
-                                    <TextBlock Foreground="#929AAA"
-                                               Text="{Binding SelectedGame.LastPlayed}" />
-                                    <TextBlock Foreground="#929AAA"
-                                               Text="{Binding SelectedGame.PlayTime}" />
-                                </StackPanel>
-                            </Border>
-                        </Grid>
+                            <Button Classes="nav" Command="{Binding SetSectionCommand}" CommandParameter="Wallet">
+                                <Grid ColumnDefinitions="4,*,Auto">
+                                    <Border Width="4" Height="18" CornerRadius="2" Background="#F97316" IsVisible="{Binding IsWalletSection}"/>
+                                    <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="Carteira &amp; Itens" FontWeight="SemiBold"/>
+                                    <Border Grid.Column="2" Background="#162033" CornerRadius="6" Padding="6,1">
+                                        <TextBlock Text="Fase 2" FontSize="10" Foreground="#FBBF24"/>
+                                    </Border>
+                                </Grid>
+                            </Button>
 
-                        <TextBlock Foreground="#FF7A82"
-                                   TextWrapping="Wrap"
-                                   IsVisible="{Binding HasError}"
-                                   Text="{Binding ErrorMessage}" />
-                    </StackPanel>
-                </ScrollViewer>
-                <ScrollViewer Grid.Row="1"
-                              Margin="28,0,28,28"
-                              IsVisible="{Binding IsStoreSection}">
-                    <StackPanel Spacing="18">
-                        <Border Height="220"
-                                CornerRadius="14"
-                                ClipToBounds="True"
-                                Background="#151A26">
-                            <Grid>
-                                <Border>
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                                            <GradientStop Offset="0" Color="#33418A" />
-                                            <GradientStop Offset="0.58" Color="#1A2033" />
-                                            <GradientStop Offset="1" Color="#6574F7" />
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                </Border>
-                                <StackPanel Margin="30"
-                                            VerticalAlignment="Center"
-                                            Spacing="7">
-                                    <TextBlock FontSize="12" FontWeight="Bold" Foreground="#DDE1FF" Text="DESTAQUES DA PLATAFORMA" />
-                                    <TextBlock FontSize="34" FontWeight="Bold" Text="Novos mundos esperam por você" />
-                                    <TextBlock Foreground="#CDD3DF" Text="Explore jogos, expansões e itens cosméticos." />
-                                </StackPanel>
-                            </Grid>
-                        </Border>
+                            <Button Classes="nav" Command="{Binding SetSectionCommand}" CommandParameter="ProfileSettings">
+                                <Grid ColumnDefinitions="4,*">
+                                    <Border Width="4" Height="18" CornerRadius="2" Background="#F97316" IsVisible="{Binding IsProfileSettingsSection}"/>
+                                    <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="Perfil &amp; Config" FontWeight="SemiBold"/>
+                                </Grid>
+                            </Button>
+                        </StackPanel>
 
-                        <TextBlock FontSize="18" FontWeight="Bold" Text="Jogos em destaque" />
-                        <ItemsControl ItemsSource="{Binding StoreGames}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Columns="3" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:StoreGameViewModel">
-                                    <Border Margin="0,0,12,12"
-                                            Padding="14"
-                                            CornerRadius="12"
-                                            Background="#11151D"
-                                            BorderBrush="#202430"
-                                            BorderThickness="1">
-                                        <StackPanel Spacing="12">
-                                            <Border Height="150"
-                                                    CornerRadius="9"
-                                                    Background="#252E43">
-                                                <Grid>
-                                                    <Ellipse Width="120"
-                                                             Height="120"
-                                                             HorizontalAlignment="Right"
-                                                             VerticalAlignment="Bottom"
-                                                             Margin="0,0,-20,-35"
-                                                             Fill="#6574F7"
-                                                             Opacity="0.36" />
-                                                    <TextBlock Margin="18"
-                                                               VerticalAlignment="Bottom"
-                                                               FontSize="28"
+                        <!-- Quick Launch Shortcuts -->
+                        <StackPanel Grid.Row="1" Margin="0,24,0,0" Spacing="8" IsVisible="{Binding HasQuickLaunchGames}">
+                            <TextBlock Text="ACESSO RÁPIDO"
+                                       FontSize="10"
+                                       FontWeight="Bold"
+                                       LetterSpacing="1"
+                                       Foreground="#64748B"
+                                       Margin="10,0,0,4"/>
+                            <ItemsControl ItemsSource="{Binding QuickLaunchGames}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Classes="ghost"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Padding="10,8"
+                                                Command="{Binding $parent[Window].DataContext.SelectGameCommand}"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                                <Border Width="26"
+                                                        Height="26"
+                                                        CornerRadius="6"
+                                                        Background="{Binding CoverAccentHex}">
+                                                    <TextBlock Text="{Binding CoverInitial}"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"
                                                                FontWeight="Bold"
-                                                               Text="{Binding CoverInitial}" />
-                                                </Grid>
-                                            </Border>
-                                            <TextBlock FontSize="17" FontWeight="Bold" Text="{Binding Title}" />
-                                            <TextBlock FontSize="12" Foreground="#929AAA" Text="{Binding Genre}" />
-                                            <TextBlock Height="48"
-                                                       TextWrapping="Wrap"
-                                                       Foreground="#ADB5C4"
-                                                       Text="{Binding Description}" />
+                                                               Foreground="#0A0E17"/>
+                                                </Border>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Title}"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="#F8FAFC"/>
+                                                    <TextBlock Text="{Binding Status}"
+                                                               FontSize="10"
+                                                               Foreground="#94A3B8"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
 
-                                            <TextBlock FontSize="15"
-                                                       FontWeight="Bold"
-                                                       Text="{Binding Price}" />
-                                            <Button Content="Na biblioteca"
-                                                    HorizontalAlignment="Stretch"
-                                                    HorizontalContentAlignment="Center"
-                                                    IsEnabled="False"
-                                                    IsVisible="{Binding IsPurchased}" />
-                                            <TextBlock Foreground="#929AAA"
-                                                       Text="A licença de teste é gerenciada pela API."
-                                                       TextWrapping="Wrap"
-                                                       IsVisible="{Binding IsSandboxManaged}" />
-                                            <Button Content="Adicionar à biblioteca"
-                                                    HorizontalAlignment="Stretch"
-                                                    HorizontalContentAlignment="Center"
-                                                    Background="#6574F7"
-                                                    IsVisible="{Binding CanPurchase}"
-                                                    Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).BuyGameCommand}"
-                                                    CommandParameter="{Binding}" />
+                        <!-- Clean Service Connection Indicator (NO technical jargon) -->
+                        <Border Grid.Row="2"
+                                Background="#162033"
+                                BorderBrush="#1F2937"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="12">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{Binding LevelBadgeText}"
+                                           FontSize="11"
+                                           FontWeight="Bold"
+                                           Foreground="#FBBF24"/>
+                                <TextBlock Text="{Binding LauncherServiceStatusText}"
+                                           FontSize="11"
+                                           Foreground="#86EFAC"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
 
-                                            <Border Height="1" Background="#252A36" />
-                                            <TextBlock FontSize="12"
-                                                       FontWeight="SemiBold"
-                                                       Foreground="#929AAA"
-                                                       Text="ITENS DO JOGO" />
-                                            <ItemsControl ItemsSource="{Binding Items}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="vm:StoreItemViewModel">
-                                                        <Border Margin="0,4"
-                                                                Padding="9"
-                                                                CornerRadius="7"
-                                                                Background="#171B25">
-                                                            <Grid ColumnDefinitions="*,Auto">
-                                                                <StackPanel Spacing="2">
-                                                                    <TextBlock FontSize="12"
-                                                                               FontWeight="SemiBold"
-                                                                               Text="{Binding Name}" />
-                                                                    <TextBlock FontSize="10"
-                                                                               TextWrapping="Wrap"
-                                                                               Foreground="#929AAA"
-                                                                               Text="{Binding Description}" />
-                                                                </StackPanel>
-                                                                <TextBlock Grid.Column="1"
-                                                                           Margin="8,0,0,0"
-                                                                           FontSize="11"
+                <!-- COL 1: MAIN CONTENT ROUTER -->
+                <Grid Grid.Column="1" Background="#0A0E17">
+                    <!-- ====================================================
+                         SECTION A: BIBLIOTECA
+                         ==================================================== -->
+                    <Grid IsVisible="{Binding IsLibrarySection}" RowDefinitions="Auto,*">
+                        <!-- Library Sub-header & Filter Tabs -->
+                        <Border Grid.Row="0"
+                                Background="#0F1624"
+                                BorderBrush="#1F2937"
+                                BorderThickness="0,0,0,1"
+                                Padding="20,14">
+                            <Grid ColumnDefinitions="Auto,*,260">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Classes="secondary" Command="{Binding SetLibraryTabCommand}" CommandParameter="Todos">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Border Width="6" Height="6" CornerRadius="3" Background="#F97316" IsVisible="{Binding IsLibraryTabAll}"/>
+                                            <TextBlock Text="Todos"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="secondary" Command="{Binding SetLibraryTabCommand}" CommandParameter="Instalados">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Border Width="6" Height="6" CornerRadius="3" Background="#F97316" IsVisible="{Binding IsLibraryTabInstalled}"/>
+                                            <TextBlock Text="Instalados"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="secondary" Command="{Binding SetLibraryTabCommand}" CommandParameter="Downloads">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Border Width="6" Height="6" CornerRadius="3" Background="#F97316" IsVisible="{Binding IsLibraryTabDownloads}"/>
+                                            <TextBlock Text="Para Baixar"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="secondary" Command="{Binding SetLibraryTabCommand}" CommandParameter="Favoritos">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Border Width="6" Height="6" CornerRadius="3" Background="#F97316" IsVisible="{Binding IsLibraryTabFavorites}"/>
+                                            <TextBlock Text="★ Favoritos"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+
+                                <TextBox Grid.Column="2"
+                                         Classes="input"
+                                         Padding="10,7"
+                                         PlaceholderText="Filtrar biblioteca..."
+                                         Text="{Binding LibrarySearchQuery}"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Library Split: Game List + Hero Detail -->
+                        <Grid Grid.Row="1" ColumnDefinitions="290,*">
+                            <Border Grid.Column="0"
+                                    BorderBrush="#1F2937"
+                                    BorderThickness="0,0,1,0"
+                                    Padding="12">
+                                <ScrollViewer>
+                                    <StackPanel Spacing="8">
+                                        <ItemsControl ItemsSource="{Binding FilteredGames}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="#111827"
+                                                            BorderBrush="#1F2937"
+                                                            BorderThickness="1"
+                                                            CornerRadius="10"
+                                                            Padding="10"
+                                                            Margin="0,0,0,8">
+                                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                                            <Border Width="38"
+                                                                    Height="38"
+                                                                    CornerRadius="8"
+                                                                    Background="{Binding CoverAccentHex}">
+                                                                <TextBlock Text="{Binding CoverInitial}"
+                                                                           HorizontalAlignment="Center"
                                                                            VerticalAlignment="Center"
-                                                                           Text="{Binding Price}" />
+                                                                           FontSize="16"
+                                                                           FontWeight="Black"
+                                                                           Foreground="#0A0E17"/>
+                                                            </Border>
+                                                            <Button Grid.Column="1"
+                                                                    Classes="ghost"
+                                                                    Padding="10,2"
+                                                                    HorizontalAlignment="Stretch"
+                                                                    HorizontalContentAlignment="Left"
+                                                                    Command="{Binding $parent[Window].DataContext.SelectGameCommand}"
+                                                                    CommandParameter="{Binding}">
+                                                                <StackPanel Spacing="2">
+                                                                    <TextBlock Text="{Binding Title}"
+                                                                               FontSize="13"
+                                                                               FontWeight="Bold"
+                                                                               Foreground="#F8FAFC"/>
+                                                                    <TextBlock Text="{Binding Status}"
+                                                                               FontSize="11"
+                                                                               Foreground="#94A3B8"/>
+                                                                </StackPanel>
+                                                            </Button>
+                                                            <Button Grid.Column="2"
+                                                                    Classes="ghost"
+                                                                    Padding="6,4"
+                                                                    Content="{Binding FavoriteGlyph}"
+                                                                    Foreground="#FBBF24"
+                                                                    FontSize="15"
+                                                                    Command="{Binding $parent[Window].DataContext.ToggleFavoriteCommand}"
+                                                                    CommandParameter="{Binding}"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <Border IsVisible="{Binding HasNoFilteredGames}"
+                                                Background="#111827"
+                                                BorderBrush="#1F2937"
+                                                BorderThickness="1"
+                                                CornerRadius="10"
+                                                Padding="16">
+                                            <TextBlock Text="Nenhum jogo encontrado nesta aba. Explore a Loja ON FIRE para adicionar títulos."
+                                                       TextWrapping="Wrap"
+                                                       FontSize="12"
+                                                       Foreground="#94A3B8"/>
+                                        </Border>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Border>
+
+                            <!-- Library Selected Game Hero -->
+                            <ScrollViewer Grid.Column="1" Padding="24">
+                                <StackPanel Spacing="20" IsVisible="{Binding HasSelectedGame}">
+                                    <Border Background="#162033"
+                                            BorderBrush="#1F2937"
+                                            BorderThickness="1"
+                                            CornerRadius="14"
+                                            Padding="24">
+                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                            <Border Width="84"
+                                                    Height="84"
+                                                    CornerRadius="16"
+                                                    Background="{Binding SelectedGame.CoverAccentHex}">
+                                                <TextBlock Text="{Binding SelectedGame.CoverInitial}"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"
+                                                           FontSize="36"
+                                                           FontWeight="Black"
+                                                           Foreground="#0A0E17"/>
+                                            </Border>
+
+                                            <StackPanel Grid.Column="1" Margin="20,0" VerticalAlignment="Center" Spacing="6">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBlock Text="{Binding SelectedGame.Title}"
+                                                               FontSize="26"
+                                                               FontWeight="Black"
+                                                               Foreground="#F8FAFC"/>
+                                                    <Button Classes="ghost"
+                                                            Padding="6,2"
+                                                            FontSize="18"
+                                                            Foreground="#FBBF24"
+                                                            Content="{Binding SelectedGame.FavoriteGlyph}"
+                                                            Command="{Binding ToggleFavoriteCommand}"
+                                                            CommandParameter="{Binding SelectedGame}"/>
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <TextBlock Text="{Binding SelectedGame.Status}"
+                                                               FontSize="13"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="#38BDF8"/>
+                                                    <TextBlock Text="·" Foreground="#64748B"/>
+                                                    <Button Classes="ghost"
+                                                            Padding="4,0"
+                                                            IsVisible="{Binding SelectedGame.HasStudioSlug}"
+                                                            Command="{Binding OpenStudioCommand}"
+                                                            CommandParameter="{Binding SelectedGame.StudioSlug}">
+                                                        <TextBlock Text="{Binding SelectedGame.StudioName}"
+                                                                   FontSize="13"
+                                                                   Foreground="#FBBF24"/>
+                                                    </Button>
+                                                </StackPanel>
+                                                <ProgressBar IsVisible="{Binding SelectedGame.IsDownloading}"
+                                                             Minimum="0"
+                                                             Maximum="100"
+                                                             Value="{Binding SelectedGame.DownloadPercent}"
+                                                             Height="8"
+                                                             Foreground="#F97316"
+                                                             Background="#0A0E17"/>
+                                                <TextBlock IsVisible="{Binding SelectedGame.IsDownloading}"
+                                                           Text="{Binding SelectedGame.DownloadProgressText}"
+                                                           FontSize="12"
+                                                           Foreground="#CBD5E1"/>
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="8">
+                                                <Button Classes="primary"
+                                                        Padding="22,12"
+                                                        Content="{Binding SelectedGame.PlayActionLabel}"
+                                                        Command="{Binding PlayPrimaryActionCommand}"
+                                                        CommandParameter="{Binding SelectedGame}"/>
+                                                <Button IsVisible="{Binding SelectedGame.CanPlayWebGl}"
+                                                        Classes="secondary"
+                                                        Content="▶ Jogar no Navegador (WebGL)"
+                                                        Command="{Binding PlayWebGlBuildCommand}"
+                                                        CommandParameter="{Binding SelectedGame}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- Executable Selection / Manual .exe Attachment -->
+                                    <Border Background="#111827"
+                                            BorderBrush="#1F2937"
+                                            BorderThickness="1"
+                                            CornerRadius="12"
+                                            Padding="18">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Spacing="6">
+                                                <TextBlock Text="ARQUIVO DO JOGO NO COMPUTADOR"
+                                                           FontSize="11"
+                                                           FontWeight="Bold"
+                                                           Foreground="#94A3B8"/>
+                                                <TextBlock Text="{Binding SelectedGame.SelectedExecutablePath}"
+                                                           IsVisible="{Binding SelectedGame.IsInstalled}"
+                                                           FontSize="12"
+                                                           Foreground="#CBD5E1"/>
+                                                <TextBlock Text="Baixe pela plataforma ou vincule um executável local (.exe)."
+                                                           IsVisible="{Binding !SelectedGame.IsInstalled}"
+                                                           FontSize="12"
+                                                           Foreground="#64748B"/>
+                                                <ComboBox IsVisible="{Binding SelectedGame.IsExecutableSelectionRequired}"
+                                                          ItemsSource="{Binding SelectedGame.ExecutableCandidates}"
+                                                          SelectedItem="{Binding SelectedGame.SelectedExecutablePath}"
+                                                          Margin="0,4,0,0"
+                                                          HorizontalAlignment="Stretch"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1"
+                                                    Classes="secondary"
+                                                    VerticalAlignment="Center"
+                                                    Content="Vincular .exe local..."
+                                                    Click="OnBrowseLocalExecutableClick"/>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- Overview + System Requirements -->
+                                    <Grid ColumnDefinitions="*,*">
+                                        <Border Grid.Column="0"
+                                                Margin="0,0,10,0"
+                                                Background="#111827"
+                                                BorderBrush="#1F2937"
+                                                BorderThickness="1"
+                                                CornerRadius="12"
+                                                Padding="18">
+                                            <StackPanel Spacing="8">
+                                                <TextBlock Text="SOBRE O JOGO"
+                                                           FontSize="11"
+                                                           FontWeight="Bold"
+                                                           Foreground="#94A3B8"/>
+                                                <TextBlock Text="{Binding SelectedGame.Description}"
+                                                           TextWrapping="Wrap"
+                                                           FontSize="13"
+                                                           Foreground="#E2E8F0"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border Grid.Column="1"
+                                                Margin="10,0,0,0"
+                                                Background="#111827"
+                                                BorderBrush="#1F2937"
+                                                BorderThickness="1"
+                                                CornerRadius="12"
+                                                Padding="18">
+                                            <StackPanel Spacing="10">
+                                                <TextBlock Text="REQUISITOS DO SISTEMA"
+                                                           FontSize="11"
+                                                           FontWeight="Bold"
+                                                           Foreground="#94A3B8"/>
+                                                <StackPanel Spacing="3">
+                                                    <TextBlock Text="Mínimos" FontSize="12" FontWeight="Bold" Foreground="#38BDF8"/>
+                                                    <TextBlock Text="{Binding SelectedGame.MinRequirementsSummary}"
+                                                               TextWrapping="Wrap"
+                                                               FontSize="12"
+                                                               Foreground="#CBD5E1"/>
+                                                </StackPanel>
+                                                <StackPanel Spacing="3">
+                                                    <TextBlock Text="Recomendados" FontSize="12" FontWeight="Bold" Foreground="#FBBF24"/>
+                                                    <TextBlock Text="{Binding SelectedGame.RecRequirementsSummary}"
+                                                               TextWrapping="Wrap"
+                                                               FontSize="12"
+                                                               Foreground="#CBD5E1"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </Grid>
+
+                    <!-- ====================================================
+                         SECTION B: DOWNLOADS
+                         ==================================================== -->
+                    <ScrollViewer IsVisible="{Binding IsDownloadsSection}" Padding="24">
+                        <StackPanel Spacing="18">
+                            <Border Background="#111827"
+                                    BorderBrush="#1F2937"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Padding="18">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="GERENCIADOR DE DOWNLOADS"
+                                                   FontSize="18"
+                                                   FontWeight="Black"
+                                                   Foreground="#F8FAFC"/>
+                                        <TextBlock Text="{Binding InstallRootPath}"
+                                                   FontSize="12"
+                                                   Foreground="#94A3B8"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1"
+                                            Classes="secondary"
+                                            Content="Alterar pasta padrão..."
+                                            Click="OnBrowseInstallDirectoryClick"/>
+                                </Grid>
+                            </Border>
+
+                            <ItemsControl ItemsSource="{Binding DownloadQueue}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#111827"
+                                                BorderBrush="#1F2937"
+                                                BorderThickness="1"
+                                                CornerRadius="12"
+                                                Padding="18"
+                                                Margin="0,0,0,12">
+                                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <TextBlock Text="{Binding Title}"
+                                                               FontSize="16"
+                                                               FontWeight="Bold"
+                                                               Foreground="#F8FAFC"/>
+                                                    <TextBlock Text="{Binding StatusLabel}"
+                                                               VerticalAlignment="Center"
+                                                               FontSize="12"
+                                                               Foreground="#38BDF8"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding PercentLabel}"
+                                                           FontSize="18"
+                                                           FontWeight="Black"
+                                                           Foreground="#F97316"/>
+
+                                                <ProgressBar Grid.Row="1"
+                                                             Grid.ColumnSpan="2"
+                                                             Margin="0,12"
+                                                             Minimum="0"
+                                                             Maximum="100"
+                                                             Value="{Binding Percent}"
+                                                             Height="10"
+                                                             Foreground="#F97316"
+                                                             Background="#1F2937"/>
+
+                                                <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="14">
+                                                    <TextBlock Text="{Binding SizeSummary}" FontSize="12" Foreground="#CBD5E1"/>
+                                                    <TextBlock Text="{Binding RemainingSummary}" FontSize="12" Foreground="#94A3B8"/>
+                                                    <TextBlock Text="{Binding EtaLabel}" FontSize="12" Foreground="#FBBF24"/>
+                                                </StackPanel>
+
+                                                <Button Grid.Row="2"
+                                                        Grid.Column="1"
+                                                        IsVisible="{Binding CanCancel}"
+                                                        Classes="secondary"
+                                                        Padding="12,5"
+                                                        Content="Cancelar"
+                                                        Command="{Binding $parent[Window].DataContext.CancelActiveDownloadCommand}"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <Border IsVisible="{Binding HasNoDownloads}"
+                                    Background="#111827"
+                                    BorderBrush="#1F2937"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Padding="28">
+                                <StackPanel Spacing="6" HorizontalAlignment="Center">
+                                    <TextBlock Text="Nenhum download ativo no momento"
+                                               HorizontalAlignment="Center"
+                                               FontSize="15"
+                                               FontWeight="Bold"
+                                               Foreground="#F8FAFC"/>
+                                    <TextBlock Text="Quando iniciar a instalação de um jogo pela sua Biblioteca, o progresso aparecerá aqui."
+                                               HorizontalAlignment="Center"
+                                               FontSize="12"
+                                               Foreground="#94A3B8"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- ====================================================
+                         SECTION C: LOJA ON FIRE & PRODUTORA
+                         ==================================================== -->
+                    <ScrollViewer IsVisible="{Binding IsStoreSection}" Padding="24">
+                        <Grid>
+                            <!-- STORE CATALOG -->
+                            <StackPanel IsVisible="{Binding !IsStudioDetailOpen}" Spacing="18">
+                                <Border Background="#111827"
+                                        BorderBrush="#1F2937"
+                                        BorderThickness="1"
+                                        CornerRadius="12"
+                                        Padding="16">
+                                    <StackPanel Spacing="12">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBox Classes="input"
+                                                     PlaceholderText="Buscar jogos ou produtoras na Loja ON FIRE..."
+                                                     Text="{Binding StoreSearchQuery}"/>
+                                            <Button Grid.Column="1"
+                                                    Margin="10,0,0,0"
+                                                    Classes="primary"
+                                                    Content="Buscar"
+                                                    Command="{Binding LoadStoreGamesCommand}"/>
+                                        </Grid>
+
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <ItemsControl ItemsSource="{Binding StoreCategories}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Horizontal" Spacing="6"/>
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Classes="secondary"
+                                                                Padding="10,5"
+                                                                Content="{Binding}"
+                                                                Command="{Binding $parent[Window].DataContext.SetStoreCategoryCommand}"
+                                                                CommandParameter="{Binding}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <ItemsControl Grid.Column="1" ItemsSource="{Binding StorePlatforms}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Orientation="Horizontal" Spacing="6"/>
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Button Classes="ghost"
+                                                                Padding="10,5"
+                                                                Content="{Binding}"
+                                                                Command="{Binding $parent[Window].DataContext.SetStorePlatformCommand}"
+                                                                CommandParameter="{Binding}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <ItemsControl ItemsSource="{Binding StoreGames}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Width="286"
+                                                    Margin="0,0,14,14"
+                                                    Background="#111827"
+                                                    BorderBrush="#1F2937"
+                                                    BorderThickness="1"
+                                                    CornerRadius="12"
+                                                    Padding="16">
+                                                <StackPanel Spacing="10">
+                                                    <Grid ColumnDefinitions="Auto,*">
+                                                        <Border Width="48"
+                                                                Height="48"
+                                                                CornerRadius="10"
+                                                                Background="{Binding AccentHex}">
+                                                            <TextBlock Text="{Binding CoverInitial}"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center"
+                                                                       FontSize="20"
+                                                                       FontWeight="Black"
+                                                                       Foreground="#0A0E17"/>
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
+                                                            <TextBlock Text="{Binding Title}"
+                                                                       FontSize="15"
+                                                                       FontWeight="Bold"
+                                                                       Foreground="#F8FAFC"/>
+                                                            <Button Classes="ghost"
+                                                                    Padding="0"
+                                                                    IsVisible="{Binding HasStudioSlug}"
+                                                                    Command="{Binding $parent[Window].DataContext.OpenStudioCommand}"
+                                                                    CommandParameter="{Binding StudioSlug}">
+                                                                <TextBlock Text="{Binding StudioName}"
+                                                                           FontSize="11"
+                                                                           Foreground="#FBBF24"/>
+                                                            </Button>
+                                                        </StackPanel>
+                                                    </Grid>
+
+                                                    <TextBlock Text="{Binding Tagline}"
+                                                               TextWrapping="Wrap"
+                                                               MinHeight="34"
+                                                               FontSize="12"
+                                                               Foreground="#94A3B8"/>
+
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <Border Background="#162033" CornerRadius="6" Padding="8,3">
+                                                            <TextBlock Text="{Binding WebGlAccessText}"
+                                                                       FontSize="11"
+                                                                       Foreground="#38BDF8"/>
+                                                        </Border>
+                                                        <Border IsVisible="{Binding HasDiscount}"
+                                                                Background="#22C55E"
+                                                                CornerRadius="6"
+                                                                Padding="6,3">
+                                                            <TextBlock Text="{Binding Discount}"
+                                                                       FontSize="11"
+                                                                       FontWeight="Bold"
+                                                                       Foreground="#0A0E17"/>
+                                                        </Border>
+                                                    </StackPanel>
+
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <TextBlock Text="{Binding Price}"
+                                                                   VerticalAlignment="Center"
+                                                                   FontSize="15"
+                                                                   FontWeight="Black"
+                                                                   Foreground="#F8FAFC"/>
+                                                        <Button Grid.Column="1"
+                                                                Classes="ghost"
+                                                                Padding="8,4"
+                                                                Content="{Binding WishlistButtonText}"
+                                                                Foreground="#F97316"
+                                                                FontSize="11"
+                                                                Command="{Binding $parent[Window].DataContext.ToggleWishlistCommand}"
+                                                                CommandParameter="{Binding}"/>
+                                                    </Grid>
+
+                                                    <Button IsVisible="{Binding CanAcquireFree}"
+                                                            Classes="primary"
+                                                            HorizontalAlignment="Stretch"
+                                                            HorizontalContentAlignment="Center"
+                                                            Content="Adquirir Grátis (R$ 0,00)"
+                                                            Command="{Binding $parent[Window].DataContext.AcquireFreeGameCommand}"
+                                                            CommandParameter="{Binding}"/>
+
+                                                    <Button Classes="secondary"
+                                                            HorizontalAlignment="Stretch"
+                                                            HorizontalContentAlignment="Center"
+                                                            Content="Ver Página do Jogo"
+                                                            Command="{Binding $parent[Window].DataContext.OpenStoreGameDetailCommand}"
+                                                            CommandParameter="{Binding}"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- STUDIO / PRODUTORA VIEW -->
+                            <StackPanel IsVisible="{Binding IsStudioDetailOpen}" Spacing="18">
+                                <Button Classes="secondary"
+                                        HorizontalAlignment="Left"
+                                        Content="← Voltar para Loja"
+                                        Command="{Binding CloseStudioCommand}"/>
+
+                                <Border Background="#162033"
+                                        BorderBrush="#1F2937"
+                                        BorderThickness="1"
+                                        CornerRadius="14"
+                                        Padding="24">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel Spacing="6">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <TextBlock Text="{Binding CurrentStudioDetail.Name}"
+                                                           FontSize="24"
+                                                           FontWeight="Black"
+                                                           Foreground="#F8FAFC"/>
+                                                <Border IsVisible="{Binding CurrentStudioDetail.IsVerified}"
+                                                        Background="#38BDF8"
+                                                        CornerRadius="6"
+                                                        Padding="8,2"
+                                                        VerticalAlignment="Center">
+                                                    <TextBlock Text="✓ Verificada"
+                                                               FontSize="11"
+                                                               FontWeight="Bold"
+                                                               Foreground="#0A0E17"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding CurrentStudioDetail.Description}"
+                                                       TextWrapping="Wrap"
+                                                       FontSize="13"
+                                                       Foreground="#CBD5E1"/>
+                                            <TextBlock Text="{Binding CurrentStudioDetail.FollowerSummary}"
+                                                       FontSize="12"
+                                                       Foreground="#FBBF24"/>
+                                        </StackPanel>
+
+                                        <Button Grid.Column="1"
+                                                Classes="primary"
+                                                VerticalAlignment="Center"
+                                                Content="{Binding CurrentStudioDetail.FollowButtonText}"
+                                                Command="{Binding ToggleFollowStudioCommand}"/>
+                                    </Grid>
+                                </Border>
+
+                                <TextBlock Text="JOGOS DA PRODUTORA"
+                                           FontSize="12"
+                                           FontWeight="Bold"
+                                           Foreground="#94A3B8"/>
+
+                                <ItemsControl ItemsSource="{Binding CurrentStudioDetail.Games}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Width="270"
+                                                    Margin="0,0,14,14"
+                                                    Background="#111827"
+                                                    BorderBrush="#1F2937"
+                                                    BorderThickness="1"
+                                                    CornerRadius="12"
+                                                    Padding="14">
+                                                <StackPanel Spacing="8">
+                                                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                    <TextBlock Text="{Binding Price}" FontSize="13" FontWeight="Bold" Foreground="#F97316"/>
+                                                    <Button Classes="secondary"
+                                                            HorizontalAlignment="Stretch"
+                                                            HorizontalContentAlignment="Center"
+                                                            Content="Ver Jogo"
+                                                            Command="{Binding $parent[Window].DataContext.OpenStoreGameDetailCommand}"
+                                                            CommandParameter="{Binding}"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+
+                    <!-- ====================================================
+                         SECTION D: COMUNIDADE & SOCIAL (4 TABS + CHAT 1:1)
+                         ==================================================== -->
+                    <Grid IsVisible="{Binding IsCommunitySection}" ColumnDefinitions="340,*" Margin="20">
+                        <Border Grid.Column="0"
+                                Background="#111827"
+                                BorderBrush="#1F2937"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="14"
+                                Margin="0,0,14,0">
+                            <Grid RowDefinitions="Auto,Auto,*">
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,10">
+                                    <Button Classes="secondary" Padding="10,6" Content="Amigos" Command="{Binding SetSocialTabCommand}" CommandParameter="Amigos"/>
+                                    <Button Classes="secondary" Padding="10,6" Content="Buscar" Command="{Binding SetSocialTabCommand}" CommandParameter="Buscar"/>
+                                    <Button Classes="secondary" Padding="10,6" Content="Pedidos" Command="{Binding SetSocialTabCommand}" CommandParameter="Pedidos"/>
+                                    <Button Classes="secondary" Padding="10,6" Content="Bloq." Command="{Binding SetSocialTabCommand}" CommandParameter="Bloqueados"/>
+                                </StackPanel>
+
+                                <TextBlock Grid.Row="1"
+                                           Text="{Binding SocialFeedbackMessage}"
+                                           TextWrapping="Wrap"
+                                           FontSize="12"
+                                           Foreground="#38BDF8"
+                                           Margin="0,0,0,8"/>
+
+                                <ScrollViewer Grid.Row="2">
+                                    <StackPanel Spacing="10">
+                                        <!-- TAB AMIGOS -->
+                                        <ItemsControl IsVisible="{Binding IsSocialTabFriends}" ItemsSource="{Binding Friends}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="#162033" CornerRadius="10" Padding="10" Margin="0,0,0,8">
+                                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                                            <Border Width="34" Height="34" CornerRadius="17" Background="#0A0E17">
+                                                                <TextBlock Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold"/>
+                                                            </Border>
+                                                            <Button Grid.Column="1"
+                                                                    Classes="ghost"
+                                                                    Padding="10,2"
+                                                                    HorizontalContentAlignment="Left"
+                                                                    Command="{Binding $parent[Window].DataContext.SelectChatFriendCommand}"
+                                                                    CommandParameter="{Binding}">
+                                                                <StackPanel>
+                                                                    <TextBlock Text="{Binding PlayerName}" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                                    <TextBlock Text="{Binding PresenceText}" FontSize="11" Foreground="{Binding PresenceColor}"/>
+                                                                </StackPanel>
+                                                            </Button>
+                                                            <Button Grid.Column="2"
+                                                                    Classes="ghost"
+                                                                    Content="Bloquear"
+                                                                    FontSize="10"
+                                                                    Foreground="#F87171"
+                                                                    Command="{Binding $parent[Window].DataContext.BlockFriendCommand}"
+                                                                    CommandParameter="{Binding}"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <!-- TAB BUSCAR -->
+                                        <StackPanel IsVisible="{Binding IsSocialTabSearch}" Spacing="10">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBox Classes="input"
+                                                         PlaceholderText="Gamertag (mín. 3 letras)..."
+                                                         Text="{Binding SocialSearchQuery}"/>
+                                                <Button Grid.Column="1"
+                                                        Margin="8,0,0,0"
+                                                        Classes="primary"
+                                                        Content="Buscar"
+                                                        Command="{Binding SearchPlayersCommand}"/>
+                                            </Grid>
+                                            <ItemsControl ItemsSource="{Binding SocialSearchResults}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="#162033" CornerRadius="8" Padding="10" Margin="0,0,0,6">
+                                                            <Grid ColumnDefinitions="*,Auto">
+                                                                <TextBlock Text="{Binding PlayerName}" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                                                <Button Grid.Column="1"
+                                                                        Classes="primary"
+                                                                        Padding="10,5"
+                                                                        Content="{Binding InviteButtonText}"
+                                                                        Command="{Binding $parent[Window].DataContext.SendFriendRequestCommand}"
+                                                                        CommandParameter="{Binding}"/>
                                                             </Grid>
                                                         </Border>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
                                         </StackPanel>
+
+                                        <!-- TAB PEDIDOS -->
+                                        <StackPanel IsVisible="{Binding IsSocialTabRequests}" Spacing="10">
+                                            <TextBlock Text="RECEBIDOS" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                                            <ItemsControl ItemsSource="{Binding IncomingFriendRequests}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="#162033" CornerRadius="8" Padding="10" Margin="0,0,0,6">
+                                                            <StackPanel Spacing="6">
+                                                                <TextBlock Text="{Binding PlayerName}" FontWeight="Bold"/>
+                                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                                    <Button Classes="primary" Padding="10,4" Content="Aceitar" Command="{Binding $parent[Window].DataContext.AcceptFriendRequestCommand}" CommandParameter="{Binding}"/>
+                                                                    <Button Classes="secondary" Padding="10,4" Content="Recusar" Command="{Binding $parent[Window].DataContext.DeclineFriendRequestCommand}" CommandParameter="{Binding}"/>
+                                                                </StackPanel>
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <TextBlock Text="ENVIADOS" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,8,0,0"/>
+                                            <ItemsControl ItemsSource="{Binding OutgoingFriendRequests}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="#162033" CornerRadius="8" Padding="10" Margin="0,0,0,6">
+                                                            <Grid ColumnDefinitions="*,Auto">
+                                                                <TextBlock Text="{Binding PlayerName}" VerticalAlignment="Center"/>
+                                                                <Button Grid.Column="1" Classes="ghost" Content="Cancelar" Command="{Binding $parent[Window].DataContext.CancelFriendRequestCommand}" CommandParameter="{Binding}"/>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+
+                                        <!-- TAB BLOQUEADOS -->
+                                        <ItemsControl IsVisible="{Binding IsSocialTabBlocked}" ItemsSource="{Binding BlockedPlayers}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="#162033" CornerRadius="8" Padding="10" Margin="0,0,0,6">
+                                                        <Grid ColumnDefinitions="*,Auto">
+                                                            <TextBlock Text="{Binding PlayerName}" VerticalAlignment="Center"/>
+                                                            <Button Grid.Column="1" Classes="secondary" Padding="10,4" Content="Desbloquear" Command="{Binding $parent[Window].DataContext.UnblockPlayerCommand}" CommandParameter="{Binding}"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+
+                        <!-- CHAT 1:1 PANEL -->
+                        <Border Grid.Column="1"
+                                Background="#111827"
+                                BorderBrush="#1F2937"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="18">
+                            <Grid RowDefinitions="Auto,*,Auto">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{Binding CurrentChatHeader}" FontSize="16" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                    <TextBlock Text="Convites de partida ocorrem apenas dentro do próprio jogo." FontSize="11" Foreground="#64748B"/>
+                                </StackPanel>
+
+                                <ScrollViewer Grid.Row="1" Margin="0,14">
+                                    <ItemsControl ItemsSource="{Binding ChatMessages}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{Binding BubbleBackground}"
+                                                        CornerRadius="10"
+                                                        Padding="12,8"
+                                                        Margin="0,0,0,8">
+                                                    <StackPanel Spacing="3">
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <TextBlock Text="{Binding SenderName}" FontSize="11" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                            <TextBlock Text="{Binding TimestampLabel}" FontSize="10" Foreground="#CBD5E1"/>
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Content}" TextWrapping="Wrap" FontSize="13" Foreground="#F8FAFC"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+
+                                <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto">
+                                    <TextBox Classes="input"
+                                             PlaceholderText="Enviar mensagem para amigo..."
+                                             MaxLength="2000"
+                                             Text="{Binding ChatDraftText}"/>
+                                    <TextBlock Grid.Column="1"
+                                               Margin="10,0"
+                                               VerticalAlignment="Center"
+                                               FontSize="11"
+                                               Foreground="#64748B"
+                                               Text="{Binding ChatCharacterCounter}"/>
+                                    <Button Grid.Column="2"
+                                            Classes="primary"
+                                            Content="Enviar"
+                                            Command="{Binding SendChatMessageCommand}"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- ====================================================
+                         SECTION E: CARTEIRA & ECONOMIA DE ITENS (FASE 2)
+                         ==================================================== -->
+                    <ScrollViewer IsVisible="{Binding IsWalletSection}" Padding="24">
+                        <StackPanel Spacing="18">
+                            <Border Background="#162033"
+                                    BorderBrush="#F97316"
+                                    BorderThickness="1"
+                                    CornerRadius="14"
+                                    Padding="22">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="CARTEIRA ON FIRE · FASE 2"
+                                                   FontSize="12"
+                                                   FontWeight="Bold"
+                                                   Foreground="#FBBF24"/>
+                                        <TextBlock Text="R$ 0,00 (Saldo em breve)"
+                                                   FontSize="26"
+                                                   FontWeight="Black"
+                                                   Foreground="#F8FAFC"/>
+                                        <TextBlock Text="Acompanhe a valorização histórica de itens cosméticos obtidos nos jogos. API de pagamentos e mercado de venda em preparação para a Fase 2."
+                                                   TextWrapping="Wrap"
+                                                   FontSize="12"
+                                                   Foreground="#CBD5E1"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="#111827" CornerRadius="8" Padding="14,10" VerticalAlignment="Center">
+                                        <TextBlock Text="🔒 Pagamentos Fase 2" FontSize="12" FontWeight="Bold" Foreground="#FBBF24"/>
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <TextBlock Text="COTAÇÃO DE ITENS DOS JOGOS (ACOMPANHAMENTO DE VALOR)"
+                                       FontSize="12"
+                                       FontWeight="Bold"
+                                       Foreground="#94A3B8"/>
+
+                            <ItemsControl ItemsSource="{Binding StoreItems}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Width="280"
+                                                Margin="0,0,14,14"
+                                                Background="#111827"
+                                                BorderBrush="#1F2937"
+                                                BorderThickness="1"
+                                                CornerRadius="12"
+                                                Padding="16">
+                                            <StackPanel Spacing="8">
+                                                <TextBlock Text="{Binding Rarity}" FontSize="10" FontWeight="Bold" Foreground="#38BDF8"/>
+                                                <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                <TextBlock Text="{Binding GameName}" FontSize="12" Foreground="#94A3B8"/>
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock Text="{Binding Price}" FontSize="16" FontWeight="Black" Foreground="#F8FAFC"/>
+                                                    <Border Grid.Column="1" Background="#143326" CornerRadius="6" Padding="8,3">
+                                                        <TextBlock Text="{Binding TrendLabel}" FontSize="11" FontWeight="Bold" Foreground="#4ADE80"/>
+                                                    </Border>
+                                                </Grid>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- ====================================================
+                         SECTION F: PERFIL, PRIVACIDADE, SEGURANÇA & DESKTOP
+                         ==================================================== -->
+                    <ScrollViewer IsVisible="{Binding IsProfileSettingsSection}" Padding="24">
+                        <StackPanel Spacing="18">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="secondary" Content="Perfil &amp; Privacidade" Command="{Binding SetSettingsSubTabCommand}" CommandParameter="Perfil"/>
+                                <Button Classes="secondary" Content="Segurança &amp; Sessões" Command="{Binding SetSettingsSubTabCommand}" CommandParameter="Segurança"/>
+                                <Button Classes="secondary" Content="Desktop &amp; Pastas" Command="{Binding SetSettingsSubTabCommand}" CommandParameter="Desktop"/>
+                                <Button Classes="secondary" Content="Conquistas Plataforma" Command="{Binding SetSettingsSubTabCommand}" CommandParameter="Conquistas"/>
+                            </StackPanel>
+
+                            <!-- SUB-TAB PERFIL -->
+                            <Border IsVisible="{Binding IsSettingsTabProfile}"
+                                    Background="#111827"
+                                    BorderBrush="#1F2937"
+                                    BorderThickness="1"
+                                    CornerRadius="14"
+                                    Padding="22">
+                                <StackPanel Spacing="14">
+                                    <TextBlock Text="PERFIL PÚBLICO E PRIVACIDADE" FontSize="16" FontWeight="Black"/>
+
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="AVATAR DA CONTA" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Button Classes="secondary" Content="🔥 1" Command="{Binding SelectProfileIconCommand}" CommandParameter="1"/>
+                                            <Button Classes="secondary" Content="⚡ 2" Command="{Binding SelectProfileIconCommand}" CommandParameter="2"/>
+                                            <Button Classes="secondary" Content="🎮 3" Command="{Binding SelectProfileIconCommand}" CommandParameter="3"/>
+                                            <Button Classes="secondary" Content="🏆 4" Command="{Binding SelectProfileIconCommand}" CommandParameter="4"/>
+                                            <Button Classes="secondary" Content="🚀 5" Command="{Binding SelectProfileIconCommand}" CommandParameter="5"/>
+                                            <Button Classes="secondary" Content="🛡 6" Command="{Binding SelectProfileIconCommand}" CommandParameter="6"/>
+                                            <Button Classes="secondary" Content="🎯 7" Command="{Binding SelectProfileIconCommand}" CommandParameter="7"/>
+                                            <Button Classes="secondary" Content="💎 8" Command="{Binding SelectProfileIconCommand}" CommandParameter="8"/>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <Grid ColumnDefinitions="*,*">
+                                        <StackPanel Grid.Column="0" Margin="0,0,10,0" Spacing="6">
+                                            <TextBlock Text="GAMERTAG" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                                            <TextBox Classes="input" Text="{Binding ProfileName}"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="10,0,0,0" Spacing="6">
+                                            <TextBlock Text="IDIOMA PREFERIDO" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                                            <ComboBox ItemsSource="{Binding LanguageOptions}" SelectedItem="{Binding PreferredLanguage}" HorizontalAlignment="Stretch"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="BIO (ATÉ 280 CARACTERES)" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                                        <TextBox Classes="input" MaxLength="280" AcceptsReturn="True" Height="74" Text="{Binding ProfileBio}"/>
+                                    </StackPanel>
+
+                                    <Grid ColumnDefinitions="*,*,*">
+                                        <StackPanel Grid.Column="0" Margin="0,0,8,0" Spacing="6">
+                                            <TextBlock Text="VISIBILIDADE DO PERFIL" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                                            <ComboBox ItemsSource="{Binding VisibilityOptions}" SelectedItem="{Binding ProfileVisibility}" HorizontalAlignment="Stretch"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="4,0" Spacing="6">
+                                            <TextBlock Text="VISIBILIDADE DA BIBLIOTECA" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                                            <ComboBox ItemsSource="{Binding VisibilityOptions}" SelectedItem="{Binding LibraryVisibility}" HorizontalAlignment="Stretch"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Margin="8,0,0,0" Spacing="6">
+                                            <TextBlock Text="PEDIDOS DE AMIZADE" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                                            <ComboBox ItemsSource="{Binding FriendPolicyOptions}" SelectedItem="{Binding FriendRequestPolicy}" HorizontalAlignment="Stretch"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock IsVisible="{Binding HasProfileError}" Text="{Binding ProfileErrorMessage}" Foreground="#FCA5A5" FontSize="12"/>
+                                    <TextBlock IsVisible="{Binding HasProfileStatus}" Text="{Binding ProfileStatusMessage}" Foreground="#86EFAC" FontSize="12"/>
+
+                                    <Button Classes="primary"
+                                            HorizontalAlignment="Left"
+                                            Content="Salvar Perfil e Privacidade"
+                                            Command="{Binding SaveProfileCommand}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- SUB-TAB SEGURANÇA & SESSÕES -->
+                            <StackPanel IsVisible="{Binding IsSettingsTabSecurity}" Spacing="16">
+                                <Border Background="#111827"
+                                        BorderBrush="#1F2937"
+                                        BorderThickness="1"
+                                        CornerRadius="14"
+                                        Padding="22">
+                                    <StackPanel Spacing="12">
+                                        <TextBlock Text="ALTERAR SENHA DA CONTA" FontSize="16" FontWeight="Black"/>
+                                        <Grid ColumnDefinitions="*,*,*">
+                                            <TextBox Grid.Column="0" Margin="0,0,8,0" Classes="input" PasswordChar="•" PlaceholderText="Senha atual" Text="{Binding CurrentPassword}"/>
+                                            <TextBox Grid.Column="1" Margin="4,0" Classes="input" PasswordChar="•" PlaceholderText="Nova senha (12+ chars)" Text="{Binding NewPassword}"/>
+                                            <TextBox Grid.Column="2" Margin="8,0,0,0" Classes="input" PasswordChar="•" PlaceholderText="Confirmar nova senha" Text="{Binding ConfirmNewPassword}"/>
+                                        </Grid>
+                                        <CheckBox Content="Desconectar automaticamente outros dispositivos ao salvar" IsChecked="{Binding RevokeOtherSessionsOnPasswordChange}"/>
+                                        <TextBlock IsVisible="{Binding HasSecurityError}" Text="{Binding SecurityErrorMessage}" Foreground="#FCA5A5" FontSize="12"/>
+                                        <TextBlock IsVisible="{Binding HasSecurityStatus}" Text="{Binding SecurityStatusMessage}" Foreground="#86EFAC" FontSize="12"/>
+                                        <Button Classes="primary" HorizontalAlignment="Left" Content="Atualizar Senha" Command="{Binding ChangePasswordCommand}"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="#162033"
+                                        BorderBrush="#1F2937"
+                                        BorderThickness="1"
+                                        CornerRadius="12"
+                                        Padding="16">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="AUTENTICAÇÃO EM DUAS ETAPAS (2FA)" FontSize="12" FontWeight="Bold" Foreground="#FBBF24"/>
+                                            <TextBlock Text="{Binding TwoFactorPhaseTwoText}" FontSize="12" Foreground="#CBD5E1"/>
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Background="#111827" CornerRadius="6" Padding="10,6" VerticalAlignment="Center">
+                                            <TextBlock Text="UI Pronta · Fase 2" FontSize="11" Foreground="#94A3B8"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+
+                                <Border Background="#111827"
+                                        BorderBrush="#1F2937"
+                                        BorderThickness="1"
+                                        CornerRadius="14"
+                                        Padding="22">
+                                    <StackPanel Spacing="12">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="DISPOSITIVOS E SESSÕES ATIVAS" FontSize="15" FontWeight="Bold"/>
+                                            <Button Grid.Column="1" Classes="secondary" Content="Encerrar Outros Dispositivos" Command="{Binding RevokeOtherSessionsCommand}"/>
+                                        </Grid>
+                                        <ItemsControl ItemsSource="{Binding ActiveSessions}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="#162033" CornerRadius="8" Padding="12" Margin="0,0,0,8">
+                                                        <Grid ColumnDefinitions="*,Auto">
+                                                            <StackPanel Spacing="2">
+                                                                <TextBlock Text="{Binding DeviceName}" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                                <TextBlock Text="{Binding ClientPlatform}" FontSize="11" Foreground="#38BDF8"/>
+                                                                <TextBlock Text="{Binding LastUsedLabel}" FontSize="11" Foreground="#94A3B8"/>
+                                                            </StackPanel>
+                                                            <Button Grid.Column="1" Classes="ghost" Foreground="#F87171" Content="Encerrar" Command="{Binding $parent[Window].DataContext.RevokeSessionCommand}" CommandParameter="{Binding}"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- SUB-TAB DESKTOP & PASTAS -->
+                            <Border IsVisible="{Binding IsSettingsTabDesktop}"
+                                    Background="#111827"
+                                    BorderBrush="#1F2937"
+                                    BorderThickness="1"
+                                    CornerRadius="14"
+                                    Padding="22">
+                                <StackPanel Spacing="16">
+                                    <TextBlock Text="CONFIGURAÇÕES DO DESKTOP WINDOWS" FontSize="16" FontWeight="Black"/>
+
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="PASTA PADRÃO DE INSTALAÇÃO DE JOGOS" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBox Classes="input" IsReadOnly="True" Text="{Binding InstallRootPath}"/>
+                                            <Button Grid.Column="1" Margin="10,0,0,0" Classes="secondary" Content="Procurar Pasta..." Click="OnBrowseInstallDirectoryClick"/>
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <ToggleSwitch Content="Iniciar ON FIRE junto com o Windows" IsChecked="{Binding LaunchAtStartup}"/>
+                                    <ToggleSwitch Content="Permitir downloads em segundo plano" IsChecked="{Binding BackgroundDownloadEnabled}"/>
+                                    <ToggleSwitch Content="Minimizar launcher ao abrir um jogo" IsChecked="{Binding MinimizeToTrayOnGameLaunch}"/>
+
+                                    <Button Classes="primary"
+                                            HorizontalAlignment="Left"
+                                            Content="Salvar Preferências Desktop"
+                                            Command="{Binding SaveLauncherPreferencesCommand}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- SUB-TAB CONQUISTAS -->
+                            <Border IsVisible="{Binding IsSettingsTabAchievements}"
+                                    Background="#111827"
+                                    BorderBrush="#1F2937"
+                                    BorderThickness="1"
+                                    CornerRadius="14"
+                                    Padding="22">
+                                <StackPanel Spacing="12">
+                                    <TextBlock Text="CONQUISTAS DA PLATAFORMA ON FIRE" FontSize="16" FontWeight="Black"/>
+                                    <ItemsControl ItemsSource="{Binding PlatformAchievements}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#162033" CornerRadius="10" Padding="14" Margin="0,0,0,8">
+                                                    <StackPanel Spacing="6">
+                                                        <Grid ColumnDefinitions="*,Auto">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                            <TextBlock Grid.Column="1" Text="{Binding ProgressLabel}" FontSize="12" Foreground="#FBBF24"/>
+                                                        </Grid>
+                                                        <TextBlock Text="{Binding Description}" FontSize="12" Foreground="#94A3B8"/>
+                                                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}" Height="6" Foreground="#38BDF8" Background="#0A0E17"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- COL 2: DOCKABLE SOCIAL / CHAT SIDEBAR -->
+                <Border Grid.Column="2"
+                        Width="296"
+                        Background="#111827"
+                        BorderBrush="#1F2937"
+                        BorderThickness="1,0,0,0"
+                        Padding="14">
+                    <Border.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="IsSocialDrawerVisible"/>
+                            <Binding Path="!IsCommunitySection"/>
+                        </MultiBinding>
+                    </Border.IsVisible>
+                    <Grid RowDefinitions="Auto,*,Auto">
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                            <TextBlock Text="AMIGOS &amp; CHAT" FontSize="12" FontWeight="Black" LetterSpacing="0.8" Foreground="#F8FAFC" VerticalAlignment="Center"/>
+                            <Button Grid.Column="1" Classes="ghost" Padding="6,2" Content="Expandir" Foreground="#38BDF8" Command="{Binding SetSectionCommand}" CommandParameter="Community"/>
+                        </Grid>
+
+                        <ScrollViewer Grid.Row="1">
+                            <ItemsControl ItemsSource="{Binding Friends}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Classes="ghost"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Padding="8,8"
+                                                Command="{Binding $parent[Window].DataContext.SelectChatFriendCommand}"
+                                                CommandParameter="{Binding}">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <Border Width="30" Height="30" CornerRadius="15" Background="#162033">
+                                                    <TextBlock Text="{Binding Initial}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold"/>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding PlayerName}" FontSize="12" FontWeight="SemiBold" Foreground="#F8FAFC"/>
+                                                    <TextBlock Text="{Binding PresenceText}" FontSize="10" Foreground="{Binding PresenceColor}"/>
+                                                </StackPanel>
+                                                <Border Grid.Column="2"
+                                                        IsVisible="{Binding HasUnread}"
+                                                        Background="#F97316"
+                                                        CornerRadius="8"
+                                                        Padding="6,1"
+                                                        VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding UnreadCount}" FontSize="10" FontWeight="Bold" Foreground="#0A0E17"/>
+                                                </Border>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <!-- Quick Inline 1:1 Chat Box when friend selected -->
+                        <Border Grid.Row="2"
+                                IsVisible="{Binding HasSelectedChatFriend}"
+                                Background="#162033"
+                                BorderBrush="#1F2937"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="10"
+                                Margin="0,12,0,0">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="{Binding CurrentChatHeader}" FontSize="11" FontWeight="Bold" Foreground="#38BDF8"/>
+                                <ScrollViewer MaxHeight="180">
+                                    <ItemsControl ItemsSource="{Binding ChatMessages}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{Binding BubbleBackground}" CornerRadius="6" Padding="8,5" Margin="0,0,0,4">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding SenderName}" FontSize="10" FontWeight="Bold" Foreground="#E2E8F0"/>
+                                                        <TextBlock Text="{Binding Content}" TextWrapping="Wrap" FontSize="11" Foreground="#F8FAFC"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBox Classes="input" Padding="8,6" FontSize="11" MaxLength="2000" PlaceholderText="Mensagem..." Text="{Binding ChatDraftText}"/>
+                                    <Button Grid.Column="1" Margin="6,0,0,0" Classes="primary" Padding="10,6" Content="▶" Command="{Binding SendChatMessageCommand}"/>
+                                </Grid>
+                                <TextBlock Text="Convites de partida ocorrem dentro do jogo." FontSize="9" Foreground="#64748B"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ROW 2: PERSISTENT BOTTOM DOWNLOAD BAR -->
+            <Border Grid.Row="2"
+                    IsVisible="{Binding HasActiveDownload}"
+                    Background="#111827"
+                    BorderBrush="#F97316"
+                    BorderThickness="0,1,0,0"
+                    Padding="20,10">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <TextBlock Text="⬇ BAIXANDO" FontSize="11" FontWeight="Black" Foreground="#F97316"/>
+                        <TextBlock Text="{Binding ActiveDownload.Title}" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Margin="20,0" VerticalAlignment="Center" Spacing="4">
+                        <ProgressBar Minimum="0"
+                                     Maximum="100"
+                                     Value="{Binding ActiveDownload.Percent}"
+                                     Height="8"
+                                     Foreground="#F97316"
+                                     Background="#1F2937"/>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <TextBlock Text="{Binding ActiveDownload.SizeSummary}" FontSize="11" Foreground="#CBD5E1"/>
+                            <TextBlock Text="{Binding ActiveDownload.RemainingSummary}" FontSize="11" Foreground="#94A3B8"/>
+                            <TextBlock Text="{Binding ActiveDownload.EtaLabel}" FontSize="11" Foreground="#FBBF24"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock Grid.Column="2"
+                               Margin="0,0,14,0"
+                               VerticalAlignment="Center"
+                               FontSize="16"
+                               FontWeight="Black"
+                               Foreground="#F97316"
+                               Text="{Binding ActiveDownload.PercentLabel}"/>
+
+                    <Button Grid.Column="3"
+                            Classes="secondary"
+                            Padding="10,5"
+                            Content="Cancelar"
+                            Command="{Binding CancelActiveDownloadCommand}"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ================================================================
+             3. OVERLAY MODALS (GAME DETAIL, NOTIFICATIONS, BUSY)
+             ================================================================ -->
+        <!-- Store Game Detail Modal -->
+        <Grid IsVisible="{Binding IsGameDetailModalOpen}" Background="#B2050810">
+            <Border Width="680"
+                    MaxHeight="700"
+                    VerticalAlignment="Center"
+                    HorizontalAlignment="Center"
+                    Background="#111827"
+                    BorderBrush="#1F2937"
+                    BorderThickness="1"
+                    CornerRadius="16"
+                    Padding="26">
+                <ScrollViewer>
+                    <StackPanel Spacing="16">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{Binding InspectedStoreGame.Title}" FontSize="24" FontWeight="Black" Foreground="#F8FAFC"/>
+                                <Button Classes="ghost"
+                                        Padding="0"
+                                        HorizontalAlignment="Left"
+                                        IsVisible="{Binding InspectedStoreGame.HasStudioSlug}"
+                                        Command="{Binding OpenStudioCommand}"
+                                        CommandParameter="{Binding InspectedStoreGame.StudioSlug}">
+                                    <TextBlock Text="{Binding InspectedStoreGame.StudioName}" FontSize="13" Foreground="#FBBF24"/>
+                                </Button>
+                            </StackPanel>
+                            <Button Grid.Column="1" Classes="ghost" Content="✕ Fechar" Command="{Binding CloseGameDetailCommand}"/>
+                        </Grid>
+
+                        <Border Background="#162033" CornerRadius="10" Padding="14">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <TextBlock Text="{Binding InspectedStoreGame.WebGlAccessText}" FontWeight="Bold" Foreground="#38BDF8"/>
+                                <TextBlock Text="·" Foreground="#64748B"/>
+                                <TextBlock Text="{Binding InspectedStoreGame.Price}" FontWeight="Black" Foreground="#F97316"/>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="{Binding InspectedStoreGame.Description}" TextWrapping="Wrap" FontSize="13" Foreground="#E2E8F0"/>
+
+                        <Grid ColumnDefinitions="*,*">
+                            <Border Grid.Column="0" Margin="0,0,8,0" Background="#0A0E17" CornerRadius="10" Padding="14">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="REQUISITOS MÍNIMOS" FontSize="11" FontWeight="Bold" Foreground="#38BDF8"/>
+                                    <TextBlock Text="{Binding InspectedStoreGame.MinRequirementsSummary}" TextWrapping="Wrap" FontSize="12" Foreground="#CBD5E1"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Margin="8,0,0,0" Background="#0A0E17" CornerRadius="10" Padding="14">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="REQUISITOS RECOMENDADOS" FontSize="11" FontWeight="Bold" Foreground="#FBBF24"/>
+                                    <TextBlock Text="{Binding InspectedStoreGame.RecRequirementsSummary}" TextWrapping="Wrap" FontSize="12" Foreground="#CBD5E1"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button IsVisible="{Binding InspectedStoreGame.CanAcquireFree}"
+                                    Classes="primary"
+                                    Content="Adquirir Gratuitamente (R$ 0,00)"
+                                    Command="{Binding AcquireFreeGameCommand}"
+                                    CommandParameter="{Binding InspectedStoreGame}"/>
+                            <Button Classes="secondary"
+                                    Content="Abrir na Loja Web"
+                                    Command="{Binding OpenStoreGameWebCommand}"
+                                    CommandParameter="{Binding InspectedStoreGame}"/>
+                            <Button Classes="secondary"
+                                    Content="{Binding InspectedStoreGame.WishlistButtonText}"
+                                    Command="{Binding ToggleWishlistCommand}"
+                                    CommandParameter="{Binding InspectedStoreGame}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <!-- Notifications Overlay Drawer -->
+        <Grid IsVisible="{Binding IsNotificationsDrawerOpen}" Background="#80050810">
+            <Border Width="400"
+                    HorizontalAlignment="Right"
+                    Background="#111827"
+                    BorderBrush="#1F2937"
+                    BorderThickness="1,0,0,0"
+                    Padding="20">
+                <Grid RowDefinitions="Auto,*,Auto">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="NOTIFICAÇÕES ON FIRE" FontSize="14" FontWeight="Black"/>
+                        <Button Grid.Column="1" Classes="ghost" Content="✕" Command="{Binding ToggleNotificationsDrawerCommand}"/>
+                    </Grid>
+
+                    <ScrollViewer Grid.Row="1" Margin="0,14">
+                        <ItemsControl ItemsSource="{Binding Notifications}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#162033" CornerRadius="10" Padding="12" Margin="0,0,0,8">
+                                        <StackPanel Spacing="4">
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding TimestampLabel}" FontSize="10" Foreground="#64748B"/>
+                                            </Grid>
+                                            <TextBlock Text="{Binding Body}" TextWrapping="Wrap" FontSize="12" Foreground="#CBD5E1"/>
+                                            <Button Classes="ghost"
+                                                    Padding="0"
+                                                    HorizontalAlignment="Left"
+                                                    Content="Marcar como lida"
+                                                    FontSize="10"
+                                                    Foreground="#38BDF8"
+                                                    Command="{Binding $parent[Window].DataContext.MarkNotificationReadCommand}"
+                                                    CommandParameter="{Binding}"/>
+                                        </StackPanel>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                    </ScrollViewer>
 
-                        <TextBlock Foreground="#FF7A82"
-                                   TextWrapping="Wrap"
-                                   IsVisible="{Binding HasError}"
-                                   Text="{Binding ErrorMessage}" />
-                    </StackPanel>
-                </ScrollViewer>
-            </Grid>
-        </Grid>
-        <Border IsVisible="{Binding IsProfileModalOpen}"
-                Background="#99000000"
-                Padding="20">
-            <Border Width="520"
-                    Padding="24"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    CornerRadius="16"
-                    Background="#11151D"
-                    BorderBrush="#303543"
-                    BorderThickness="1">
-                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="16">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Spacing="4">
-                            <TextBlock FontSize="12" Foreground="#929AAA" Text="CONFIGURAÇÕES DA CONTA" />
-                            <TextBlock FontSize="24" FontWeight="Bold" Text="Editar perfil" />
-                        </StackPanel>
-                        <Button Grid.Column="1"
-                                Width="34"
-                                Height="34"
-                                Padding="0"
-                                CornerRadius="17"
-                                Content="×"
-                                Command="{Binding CloseProfileCommand}" />
-                    </Grid>
-
-                    <StackPanel Grid.Row="1" Spacing="8">
-                        <TextBlock FontSize="12" Foreground="#929AAA" Text="Gamertag" />
-                        <TextBox PlaceholderText="Seu nome público"
-                                 MaxLength="24"
-                                 Text="{Binding PlayerName, UpdateSourceTrigger=PropertyChanged}" />
-                    </StackPanel>
-
-                    <StackPanel Grid.Row="2" Spacing="10">
-                        <TextBlock FontSize="12" Foreground="#929AAA" Text="Ícone do perfil" />
-                        <Border Padding="12"
-                                CornerRadius="10"
-                                Background="#171B25"
-                                BorderBrush="#6574F7"
-                                BorderThickness="1">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                <Border Width="46"
-                                        Height="46"
-                                        CornerRadius="23"
-                                        Background="#6574F7">
-                                    <TextBlock HorizontalAlignment="Center"
-                                               VerticalAlignment="Center"
-                                               FontSize="20"
-                                               FontWeight="Bold"
-                                               Text="{Binding ProfileIconGlyph}" />
-                                </Border>
-                                <StackPanel VerticalAlignment="Center" Spacing="2">
-                                    <TextBlock FontSize="12" Foreground="#929AAA" Text="Ícone selecionado" />
-                                    <TextBlock FontWeight="SemiBold"
-                                               Text="{Binding ProfileIconId, StringFormat='Opção {0}'}" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-                        <WrapPanel ItemWidth="58" ItemHeight="58">
-                            <Button Margin="4" Width="46" Height="46" Padding="0" CornerRadius="23"
-                                    Background="#6574F7"
-                                    BorderThickness="2"
-                                    Command="{Binding SelectProfileIconCommand}" CommandParameter="1">
-                                <Canvas Width="46" Height="46">
-                                    <Ellipse Canvas.Left="13" Canvas.Top="8" Width="20" Height="20" Fill="#F4F6FB"/>
-                                    <Ellipse Canvas.Left="8" Canvas.Top="28" Width="30" Height="16" Fill="#252B60"/>
-                                </Canvas>
-                            </Button>
-                            <Button Margin="4" Width="46" Height="46" Padding="0" CornerRadius="23"
-                                    Background="#D66A6A" BorderThickness="2"
-                                    Command="{Binding SelectProfileIconCommand}" CommandParameter="2">
-                                <Canvas Width="46" Height="46">
-                                    <Ellipse Canvas.Left="13" Canvas.Top="8" Width="20" Height="20" Fill="#FFE0B2"/>
-                                    <Path Canvas.Left="8" Canvas.Top="26" Fill="#5E2430" Data="M 0,14 C 2,2 28,2 30,14 Z"/>
-                                </Canvas>
-                            </Button>
-                            <Button Margin="4" Width="46" Height="46" Padding="0" CornerRadius="23"
-                                    Background="#43A68A" BorderThickness="2"
-                                    Command="{Binding SelectProfileIconCommand}" CommandParameter="3">
-                                <Canvas Width="46" Height="46">
-                                    <Ellipse Canvas.Left="13" Canvas.Top="8" Width="20" Height="20" Fill="#D5FFF2"/>
-                                    <Rectangle Canvas.Left="9" Canvas.Top="27" Width="28" Height="13" RadiusX="6" RadiusY="6" Fill="#174F43"/>
-                                </Canvas>
-                            </Button>
-                            <Button Margin="4" Width="46" Height="46" Padding="0" CornerRadius="23"
-                                    Background="#DAA84D" BorderThickness="2"
-                                    Command="{Binding SelectProfileIconCommand}" CommandParameter="4">
-                                <Canvas Width="46" Height="46">
-                                    <Ellipse Canvas.Left="13" Canvas.Top="8" Width="20" Height="20" Fill="#FFF2C9"/>
-                                    <Polygon Points="23,25 31,39 15,39" Fill="#7A5121"/>
-                                </Canvas>
-                            </Button>
-                            <Button Margin="4" Width="46" Height="46" Padding="0" CornerRadius="23"
-                                    Background="#7B66C7" BorderThickness="2"
-                                    Command="{Binding SelectProfileIconCommand}" CommandParameter="5">
-                                <Canvas Width="46" Height="46">
-                                    <Ellipse Canvas.Left="13" Canvas.Top="8" Width="20" Height="20" Fill="#EFE7FF"/>
-                                    <Polygon Points="23,25 34,39 12,39" Fill="#403168"/>
-                                </Canvas>
-                            </Button>
-                            <Button Margin="4" Width="46" Height="46" Padding="0" CornerRadius="23"
-                                    Background="#4C91C8" BorderThickness="2"
-                                    Command="{Binding SelectProfileIconCommand}" CommandParameter="6">
-                                <Canvas Width="46" Height="46">
-                                    <Ellipse Canvas.Left="13" Canvas.Top="8" Width="20" Height="20" Fill="#D9F2FF"/>
-                                    <Rectangle Canvas.Left="8" Canvas.Top="27" Width="30" Height="13" RadiusX="3" RadiusY="3" Fill="#214F74"/>
-                                </Canvas>
-                            </Button>
-                            <Button Margin="4" Width="46" Height="46" Padding="0" CornerRadius="23"
-                                    Background="#D873A8" BorderThickness="2"
-                                    Command="{Binding SelectProfileIconCommand}" CommandParameter="7">
-                                <Canvas Width="46" Height="46">
-                                    <Ellipse Canvas.Left="13" Canvas.Top="8" Width="20" Height="20" Fill="#FFE3F3"/>
-                                    <Ellipse Canvas.Left="8" Canvas.Top="27" Width="30" Height="13" Fill="#74365B"/>
-                                </Canvas>
-                            </Button>
-                            <Button Margin="4" Width="46" Height="46" Padding="0" CornerRadius="23"
-                                    Background="#607287" BorderThickness="2"
-                                    Command="{Binding SelectProfileIconCommand}" CommandParameter="8">
-                                <Canvas Width="46" Height="46">
-                                    <Ellipse Canvas.Left="13" Canvas.Top="8" Width="20" Height="20" Fill="#E7EDF3"/>
-                                    <Polygon Points="23,25 35,39 11,39" Fill="#303C48"/>
-                                </Canvas>
-                            </Button>
-                        </WrapPanel>
-                    </StackPanel>
-
-                    <TextBlock Grid.Row="3"
-                               Foreground="#FF7A82"
-                               TextWrapping="Wrap"
-                               IsVisible="{Binding HasError}"
-                               Text="{Binding ErrorMessage}" />
-
-                    <Grid Grid.Row="4" ColumnDefinitions="*,Auto">
-                        <TextBlock Foreground="#929AAA"
-                                   VerticalAlignment="Center"
-                                   Text="{Binding SignedInEmail}" />
-                        <Button Grid.Column="1"
-                                Content="Salvar perfil"
-                                IsEnabled="{Binding !IsBusy}"
-                                Background="#6574F7"
-                                Command="{Binding SaveProfileCommand}" />
-                    </Grid>
+                    <Button Grid.Row="2"
+                            Classes="secondary"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Content="Marcar todas como lidas"
+                            Command="{Binding MarkAllNotificationsReadCommand}"/>
                 </Grid>
             </Border>
-        </Border>
+        </Grid>
+
+        <!-- Busy Loading Overlay -->
+        <Grid IsVisible="{Binding IsBusy}" Background="#80050810">
+            <Border Background="#111827"
+                    BorderBrush="#F97316"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="24,16"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Text="🔥" FontSize="18"/>
+                    <TextBlock Text="{Binding BusyText}" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Foreground="#F8FAFC"/>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

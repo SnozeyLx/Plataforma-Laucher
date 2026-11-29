@@ -8,7 +8,8 @@ namespace Plataforma.Launcher.Services;
 /// </summary>
 public static class LauncherProtocol
 {
-    private const string Scheme = "playlab";
+    private const string PrimaryScheme = "onfire";
+    private const string LegacyScheme = "playlab";
 
     /// <summary>
     /// Finds a valid game launch URI among the process arguments.
@@ -30,7 +31,8 @@ public static class LauncherProtocol
     {
         gameSlug = string.Empty;
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri)
-            || !string.Equals(uri.Scheme, Scheme, StringComparison.OrdinalIgnoreCase)
+            || (!string.Equals(uri.Scheme, PrimaryScheme, StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(uri.Scheme, LegacyScheme, StringComparison.OrdinalIgnoreCase))
             || !string.Equals(uri.Host, "game", StringComparison.OrdinalIgnoreCase)
             || !string.IsNullOrEmpty(uri.Query)
             || !string.IsNullOrEmpty(uri.Fragment)
@@ -58,7 +60,7 @@ public static class LauncherProtocol
     /// <returns>A safe warning if registration failed; otherwise, <see langword="null"/>.</returns>
     public static string? RegisterForCurrentUser()
     {
-#if !RELEASE
+#if DEBUG
         return null;
 #else
         if (!OperatingSystem.IsWindows())
@@ -74,21 +76,25 @@ public static class LauncherProtocol
 
         try
         {
-            using var protocolKey = Registry.CurrentUser.CreateSubKey(@"Software\Classes\playlab");
-            if (protocolKey is null)
+            foreach (var scheme in new[] { PrimaryScheme, LegacyScheme })
             {
-                return "Não foi possível registrar links do launcher para este usuário.";
+                using var protocolKey = Registry.CurrentUser.CreateSubKey($@"Software\Classes\{scheme}");
+                if (protocolKey is null)
+                {
+                    return "Não foi possível registrar links do launcher para este usuário.";
+                }
+
+                protocolKey.SetValue(string.Empty, "URL:ON FIRE Game Launcher");
+                protocolKey.SetValue("URL Protocol", string.Empty);
+                using var commandKey = protocolKey.CreateSubKey(@"shell\open\command");
+                if (commandKey is null)
+                {
+                    return "Não foi possível registrar o comando de abertura do launcher.";
+                }
+
+                commandKey.SetValue(string.Empty, $"\"{executablePath}\" \"%1\"");
             }
 
-            protocolKey.SetValue(string.Empty, "URL:Playlab Game Launcher");
-            protocolKey.SetValue("URL Protocol", string.Empty);
-            using var commandKey = protocolKey.CreateSubKey(@"shell\open\command");
-            if (commandKey is null)
-            {
-                return "Não foi possível registrar o comando de abertura do launcher.";
-            }
-
-            commandKey.SetValue(string.Empty, $"\"{executablePath}\" \"%1\"");
             return null;
         }
         catch (UnauthorizedAccessException)

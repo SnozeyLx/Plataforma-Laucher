@@ -1,527 +1,500 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
-using Plataforma.Launcher.Services;
-using System.ComponentModel;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Text.Json;
-using System.Collections.ObjectModel;
-using System.Net;
-using Velopack.Exceptions;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Plataforma.Launcher.Models;
+using Plataforma.Launcher.Services;
+using Velopack;
 
 namespace Plataforma.Launcher.ViewModels;
 
-public partial class MainViewModel(
-    PlatformApiClient apiClient,
-    GameInstallationService gameInstallationService,
-    string? launchUri = null,
-    LauncherSettingsStore? settingsStore = null,
-    LauncherUpdateService? launcherUpdateService = null) : ViewModelBase
+public partial class MainViewModel : ObservableObject
 {
-    private const string ServerManagedGameSlug = "dash-and-crash";
-    private readonly LauncherSettingsStore _settingsStore = settingsStore ?? new();
-    private readonly LauncherUpdateService? _launcherUpdateService = launcherUpdateService;
-    private readonly string[] restartArguments = launchUri is null ? [] : [launchUri];
-    private bool _isLoadingSettings;
-    private string? pendingGameSlug = LauncherProtocol.TryGetGameSlug(launchUri, out var gameSlug)
-        ? gameSlug
-        : null;
+    private const string StoreWebUrl = "https://plataforma.crefeed.com.br/loja";
+
+    private static readonly JsonSerializerOptions RequirementJsonOptions = new(JsonSerializerDefaults.Web);
+
+    private readonly PlatformApiClient _apiClient;
+    private readonly GameInstallationService _installationService;
+    private readonly LauncherSettingsStore _settingsStore;
+    private readonly LauncherUpdateService _updateService;
+    private readonly FriendChatRealtimeService _chatRealtime;
+    private string? _pendingLaunchUri;
+    private UpdateInfo? _availableUpdate;
+    private CancellationTokenSource? _activeDownloadCts;
+
+    private string _loadedProfileName = string.Empty;
+    private int _loadedProfileIconId = 1;
+    private string _loadedProfileBio = string.Empty;
+    private int _loadedBannerThemeId = 1;
+    private string _loadedProfileVisibility = "Public";
+    private string _loadedLibraryVisibility = "FriendsOnly";
+    private string _loadedInventoryVisibility = "FriendsOnly";
+    private string _loadedFriendRequestPolicy = "Everyone";
+    private string _loadedPreferredLanguage = "pt-BR";
+
+    private Guid _currentUserId;
 
     [ObservableProperty]
-    public partial string Email { get; set; } = string.Empty;
+    private string email = string.Empty;
 
     [ObservableProperty]
-    public partial bool RememberEmail { get; set; }
+    private string password = string.Empty;
 
     [ObservableProperty]
-    public partial string Password { get; set; } = string.Empty;
+    private bool rememberEmail = true;
 
     [ObservableProperty]
-    public partial string ErrorMessage { get; set; } = string.Empty;
+    private bool isAuthenticated;
 
     [ObservableProperty]
-    public partial string StatusMessage { get; set; } = string.Empty;
+    private bool isBusy;
 
     [ObservableProperty]
-    public partial string SignedInEmail { get; set; } = string.Empty;
+    private string busyText = "Carregando...";
 
     [ObservableProperty]
-    public partial bool IsAuthenticated { get; set; }
+    private string statusMessage = string.Empty;
 
     [ObservableProperty]
-    public partial bool IsBusy { get; set; }
+    private string errorMessage = string.Empty;
 
     [ObservableProperty]
-    public partial bool IsCheckingForLauncherUpdates { get; set; }
+    private string activeSection = "Library";
 
     [ObservableProperty]
-    public partial int LauncherUpdateProgress { get; set; }
+    private string selectedLibraryTab = "Todos";
 
     [ObservableProperty]
-    public partial string LauncherUpdateStatusMessage { get; set; } = string.Empty;
+    private string librarySearchQuery = string.Empty;
 
+    [ObservableProperty]
+    private LibraryGameViewModel? selectedGame;
+
+    // Store & Studio state
+    [ObservableProperty]
+    private string storeSearchQuery = string.Empty;
+
+    [ObservableProperty]
+    private string selectedStoreCategory = "Todos";
+
+    [ObservableProperty]
+    private string selectedStorePlatform = "Todos";
+
+    [ObservableProperty]
+    private bool isGameDetailModalOpen;
+
+    [ObservableProperty]
+    private StoreGameViewModel? inspectedStoreGame;
+
+    [ObservableProperty]
+    private bool isStudioDetailOpen;
+
+    [ObservableProperty]
+    private StoreStudioDetailViewModel? currentStudioDetail;
+
+    // Profile, Privacy & Settings
+    [ObservableProperty]
+    private bool isProfileModalOpen;
+
+    [ObservableProperty]
+    private string profileName = string.Empty;
+
+    [ObservableProperty]
+    private int profileIconId = 1;
+
+    [ObservableProperty]
+    private string profileBio = string.Empty;
+
+    [ObservableProperty]
+    private int bannerThemeId = 1;
+
+    [ObservableProperty]
+    private int platformLevel = 1;
+
+    [ObservableProperty]
+    private long platformExperience;
+
+    [ObservableProperty]
+    private string profileVisibility = "Public";
+
+    [ObservableProperty]
+    private string libraryVisibility = "FriendsOnly";
+
+    [ObservableProperty]
+    private string inventoryVisibility = "FriendsOnly";
+
+    [ObservableProperty]
+    private string friendRequestPolicy = "Everyone";
+
+    [ObservableProperty]
+    private string preferredLanguage = "pt-BR";
+
+    [ObservableProperty]
+    private string installRootPath = LauncherSettingsStore.DefaultInstallRootPath;
+
+    [ObservableProperty]
+    private bool launchAtStartup;
+
+    [ObservableProperty]
+    private bool backgroundDownloadEnabled = true;
+
+    [ObservableProperty]
+    private bool minimizeToTrayOnGameLaunch = true;
+
+    [ObservableProperty]
+    private string profileStatusMessage = string.Empty;
+
+    [ObservableProperty]
+    private string profileErrorMessage = string.Empty;
+
+    [ObservableProperty]
+    private string currentPassword = string.Empty;
+
+    [ObservableProperty]
+    private string newPassword = string.Empty;
+
+    [ObservableProperty]
+    private string confirmNewPassword = string.Empty;
+
+    [ObservableProperty]
+    private bool revokeOtherSessionsOnPasswordChange = true;
+
+    [ObservableProperty]
+    private string securityStatusMessage = string.Empty;
+
+    [ObservableProperty]
+    private string securityErrorMessage = string.Empty;
+
+    // Launcher Updates
+    [ObservableProperty]
+    private bool isLauncherUpdateAvailable;
+
+    [ObservableProperty]
+    private bool isUpdatingLauncher;
+
+    [ObservableProperty]
+    private string launcherUpdateMessage = string.Empty;
+
+    [ObservableProperty]
+    private int launcherUpdateProgress;
+
+    // Downloads Bar
+    [ObservableProperty]
+    private DownloadQueueItemViewModel? activeDownload;
+
+    // Social, Chat & Notifications
+    [ObservableProperty]
+    private string activeSocialTab = "Amigos";
+
+    [ObservableProperty]
+    private string socialSearchQuery = string.Empty;
+
+    [ObservableProperty]
+    private SocialFriendViewModel? selectedChatFriend;
+
+    [ObservableProperty]
+    private string chatDraftText = string.Empty;
+
+    [ObservableProperty]
+    private bool isChatRealtimeConnected;
+
+    [ObservableProperty]
+    private string socialFeedbackMessage = string.Empty;
+
+    [ObservableProperty]
+    private bool isNotificationsDrawerOpen;
+
+    [ObservableProperty]
+    private int unreadNotificationsCount;
+
+    [ObservableProperty]
+    private bool isSocialDrawerVisible = true;
+
+    [ObservableProperty]
+    private string selectedSettingsSubTab = "Perfil";
+
+    public ObservableCollection<LibraryGameViewModel> Games { get; } = [];
+    public ObservableCollection<LibraryGameViewModel> FilteredGames { get; } = [];
+    public ObservableCollection<LibraryGameViewModel> QuickLaunchGames { get; } = [];
+    public ObservableCollection<StoreGameViewModel> StoreGames { get; } = [];
+    public ObservableCollection<StoreItemViewModel> StoreItems { get; } = [];
+    public ObservableCollection<DownloadQueueItemViewModel> DownloadQueue { get; } = [];
+    public ObservableCollection<PlatformAchievementViewModel> PlatformAchievements { get; } = [];
+    public ObservableCollection<SessionDeviceViewModel> ActiveSessions { get; } = [];
+    public ObservableCollection<NotificationItemViewModel> Notifications { get; } = [];
+    public ObservableCollection<SocialFriendViewModel> Friends { get; } = [];
+    public ObservableCollection<SocialSearchResultViewModel> SocialSearchResults { get; } = [];
+    public ObservableCollection<SocialRequestViewModel> IncomingFriendRequests { get; } = [];
+    public ObservableCollection<SocialRequestViewModel> OutgoingFriendRequests { get; } = [];
+    public ObservableCollection<SocialBlockedViewModel> BlockedPlayers { get; } = [];
+    public ObservableCollection<SocialChatMessageViewModel> ChatMessages { get; } = [];
+
+    public IReadOnlyList<string> VisibilityOptions { get; } = ["Public", "FriendsOnly", "Private"];
+    public IReadOnlyList<string> FriendPolicyOptions { get; } = ["Everyone", "Nobody"];
+    public IReadOnlyList<string> LanguageOptions { get; } = ["pt-BR", "en-US", "es-ES"];
+    public IReadOnlyList<string> StoreCategories { get; } = ["Todos", "Ação", "Aventura", "Estratégia", "RPG", "Corrida"];
+    public IReadOnlyList<string> StorePlatforms { get; } = ["Todos", "WebGL", "Windows"];
+
+    public string GreetingTitle => string.IsNullOrWhiteSpace(ProfileName)
+        ? Email
+        : ProfileName;
+
+    public string GreetingInitial => string.IsNullOrWhiteSpace(GreetingTitle)
+        ? "O"
+        : GreetingTitle[..1].ToUpperInvariant();
+
+    public string LevelBadgeText => $"Nível {PlatformLevel} · {PlatformExperience} XP";
+
+    public string LauncherServiceStatusText => "Serviço de Jogos: ● Conectado";
+
+    public string TwoFactorPhaseTwoText =>
+        "Autenticação em 2 etapas (2FA) via App Autenticador · Em breve na Fase 2";
+
+    public bool IsStoreSection => ActiveSection == "Store";
+    public bool IsLibrarySection => ActiveSection == "Library";
+    public bool IsDownloadsSection => ActiveSection == "Downloads";
+    public bool IsCommunitySection => ActiveSection == "Community";
+    public bool IsWalletSection => ActiveSection == "Wallet";
+    public bool IsProfileSettingsSection => ActiveSection == "ProfileSettings";
+
+    public bool IsLibraryTabAll => SelectedLibraryTab == "Todos";
+    public bool IsLibraryTabInstalled => SelectedLibraryTab == "Instalados";
+    public bool IsLibraryTabDownloads => SelectedLibraryTab == "Downloads";
+    public bool IsLibraryTabFavorites => SelectedLibraryTab == "Favoritos";
+
+    public bool IsSocialTabFriends => ActiveSocialTab == "Amigos";
+    public bool IsSocialTabSearch => ActiveSocialTab == "Buscar";
+    public bool IsSocialTabRequests => ActiveSocialTab == "Pedidos";
+    public bool IsSocialTabBlocked => ActiveSocialTab == "Bloqueados";
+
+    public bool IsSettingsTabProfile => SelectedSettingsSubTab == "Perfil";
+    public bool IsSettingsTabSecurity => SelectedSettingsSubTab == "Segurança";
+    public bool IsSettingsTabDesktop => SelectedSettingsSubTab == "Desktop";
+    public bool IsSettingsTabAchievements => SelectedSettingsSubTab == "Conquistas";
+
+    public bool HasSelectedGame => SelectedGame is not null;
+    public bool HasFilteredGames => FilteredGames.Count > 0;
+    public bool HasNoFilteredGames => FilteredGames.Count == 0;
+    public bool HasQuickLaunchGames => QuickLaunchGames.Count > 0;
+    public bool HasActiveDownload => ActiveDownload is not null && ActiveDownload.IsActive;
+    public bool HasNoDownloads => DownloadQueue.Count == 0;
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
+    public bool HasStatus => !string.IsNullOrWhiteSpace(StatusMessage);
+    public bool HasProfileError => !string.IsNullOrWhiteSpace(ProfileErrorMessage);
+    public bool HasProfileStatus => !string.IsNullOrWhiteSpace(ProfileStatusMessage);
+    public bool HasSecurityError => !string.IsNullOrWhiteSpace(SecurityErrorMessage);
+    public bool HasSecurityStatus => !string.IsNullOrWhiteSpace(SecurityStatusMessage);
+    public bool HasUnreadNotifications => UnreadNotificationsCount > 0;
+    public bool HasSelectedChatFriend => SelectedChatFriend is not null;
+    public string ChatCharacterCounter => $"{ChatDraftText.Length}/2000";
 
-    public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
+    public string CurrentChatHeader => SelectedChatFriend is null
+        ? "Selecione um amigo para conversar"
+        : $"{SelectedChatFriend.PlayerName} · {SelectedChatFriend.PresenceText}";
 
-    public bool HasLauncherUpdateStatusMessage =>
-        !string.IsNullOrWhiteSpace(LauncherUpdateStatusMessage);
+    public string SelectedProfileAvatarHex => GetAvatarAccentHex(ProfileIconId);
+    public string SelectedBannerColorHex => GetBannerAccentHex(BannerThemeId);
 
-    public ObservableCollection<LibraryGameViewModel> PurchasedGames { get; } = [];
+    public bool IsIcon1Selected => ProfileIconId == 1;
+    public bool IsIcon2Selected => ProfileIconId == 2;
+    public bool IsIcon3Selected => ProfileIconId == 3;
+    public bool IsIcon4Selected => ProfileIconId == 4;
+    public bool IsIcon5Selected => ProfileIconId == 5;
+    public bool IsIcon6Selected => ProfileIconId == 6;
+    public bool IsIcon7Selected => ProfileIconId == 7;
+    public bool IsIcon8Selected => ProfileIconId == 8;
 
-    [ObservableProperty]
-    public partial LibraryGameViewModel? SelectedGame { get; set; }
-
-    [ObservableProperty]
-    public partial string AccountInitial { get; set; } = "P";
-
-    [ObservableProperty]
-    public partial string PlayerName { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial int ProfileIconId { get; set; } = 1;
-
-    [ObservableProperty]
-    public partial string ProfileIconGlyph { get; set; } = "◆";
-
-    public bool IsProfileIcon1 => ProfileIconId == 1;
-    public bool IsProfileIcon2 => ProfileIconId == 2;
-    public bool IsProfileIcon3 => ProfileIconId == 3;
-    public bool IsProfileIcon4 => ProfileIconId == 4;
-    public bool IsProfileIcon5 => ProfileIconId == 5;
-    public bool IsProfileIcon6 => ProfileIconId == 6;
-    public bool IsProfileIcon7 => ProfileIconId == 7;
-    public bool IsProfileIcon8 => ProfileIconId == 8;
-
-    [ObservableProperty]
-    public partial bool IsProfileModalOpen { get; set; }
-
-    [ObservableProperty]
-    public partial string CurrentSection { get; set; } = "Library";
-
-    public bool IsLibrarySection => CurrentSection == "Library";
-
-    public bool IsStoreSection => CurrentSection == "Store";
-
-    public ObservableCollection<StoreGameViewModel> StoreGames { get; } =
-    [
-        CreateStoreTemplate("Dash & Crash", "dash-and-crash", "Ação / Corrida",
-            "O modelo principal da plataforma. Corrida rápida, fases dinâmicas e ação cooperativa.",
-            "Acesso de teste", "D", true,
-            ("Pacote Neon Racer", "Skin premium com efeitos luminosos", "R$ 12,90"),
-            ("Passe da Primeira Temporada", "Itens cosméticos e recompensas da temporada", "R$ 24,90")),
-        CreateStoreTemplate("Void Horizon", "void-horizon", "Sci-Fi / Sobrevivência",
-            "Explore setores abandonados e construa seu esquadrão em uma fronteira hostil.",
-            "R$ 59,90", "V", false,
-            ("Traje Quantum", "Conjunto cosmético legendário", "R$ 18,90"),
-            ("Mapa Élitro Azul", "Expansão visual exclusiva", "R$ 9,90")),
-        CreateStoreTemplate("Arena Myth", "arena-myth", "Estratégia / Fantasia",
-            "Monte equipes lendárias e dispute arenas inspiradas em mitologias clássicas.",
-            "R$ 49,90", "-20%", false,
-            ("Pacote Guardiões", "Quatro personagens cosméticos", "R$ 21,90"),
-            ("Temporada dos Deuses", "Passe de temporada completo", "R$ 29,90"))
-    ];
-
-    private readonly Dictionary<string, ObservableCollection<LibraryGameViewModel>> libraryByAccount = [];
-
-    private LauncherSession? session;
-
-    [RelayCommand]
-    private async Task LoginAsync(CancellationToken cancellationToken)
+    public MainViewModel(
+        PlatformApiClient apiClient,
+        GameInstallationService installationService,
+        string? initialLaunchUri,
+        LauncherSettingsStore settingsStore,
+        LauncherUpdateService updateService,
+        FriendChatRealtimeService chatRealtime)
     {
-        ErrorMessage = string.Empty;
-        StatusMessage = string.Empty;
-        IsBusy = true;
+        _apiClient = apiClient;
+        _installationService = installationService;
+        _pendingLaunchUri = initialLaunchUri;
+        _settingsStore = settingsStore;
+        _updateService = updateService;
+        _chatRealtime = chatRealtime;
 
-        try
-        {
-            session = await apiClient.LoginAsync(Email.Trim(), Password, cancellationToken);
-            SignedInEmail = session.Email;
-            Password = string.Empty;
-            SaveRememberedEmail(session.Email);
-            IsAuthenticated = true;
-            AccountInitial = GetAccountInitial(session.Email);
-            await LoadProfileAsync(cancellationToken);
-            RestoreLibrary(session.Email);
-            await LoadLibraryAsync(cancellationToken);
-            CurrentSection = "Library";
-            if (pendingGameSlug is not null)
-            {
-                await ProcessPendingGameLaunchAsync(cancellationToken);
-            }
-            else
-            {
-                SelectedGame = PurchasedGames.FirstOrDefault();
-            }
-        }
-        catch (PlatformApiException exception)
-        {
-            ErrorMessage = exception.Message;
-        }
-        catch (HttpRequestException)
-        {
-            ErrorMessage = "Não foi possível conectar à plataforma. Verifique a API e tente novamente.";
-        }
-        catch (JsonException)
-        {
-            ErrorMessage = "A API retornou uma resposta inválida. Tente novamente mais tarde.";
-        }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            ErrorMessage = "A conexão com a plataforma expirou. Tente novamente.";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
+        _chatRealtime.MessageReceived += HandleRealtimeMessageReceived;
+        _chatRealtime.UnreadNotificationReceived += HandleRealtimeUnreadNotification;
+        _chatRealtime.ConnectionStateChanged += connected =>
+            Dispatcher.UIThread.Post(() => IsChatRealtimeConnected = connected);
 
-    /// <summary>
-    /// Checks for a launcher update, downloads it in the background, and restarts to apply it.
-    /// </summary>
-    public async Task CheckForLauncherUpdatesAsync(CancellationToken cancellationToken)
-    {
-        if (_launcherUpdateService is null || !_launcherUpdateService.IsInstalled)
-        {
-            return;
-        }
-
-        IsCheckingForLauncherUpdates = true;
-        LauncherUpdateProgress = 0;
-        LauncherUpdateStatusMessage = "Verificando atualizações do launcher…";
-
-        try
-        {
-            var update = await _launcherUpdateService.CheckForUpdatesAsync();
-            if (update is null)
-            {
-                LauncherUpdateStatusMessage = "O launcher já está atualizado.";
-                return;
-            }
-
-            LauncherUpdateStatusMessage =
-                $"Baixando a versão {update.TargetFullRelease.Version} do launcher…";
-            var progress = new Progress<int>(value => LauncherUpdateProgress = value);
-            await _launcherUpdateService.DownloadUpdatesAsync(
-                update,
-                progress,
-                cancellationToken);
-
-            LauncherUpdateStatusMessage = "Atualização pronta. Reiniciando o launcher…";
-            _launcherUpdateService.ApplyUpdatesAndRestart(update, restartArguments);
-        }
-        catch (NotInstalledException exception)
-        {
-            Trace.TraceError("The launcher update check requires a Velopack install: {0}", exception);
-            LauncherUpdateStatusMessage = "Não foi possível aplicar a atualização nesta instalação.";
-        }
-        catch (AcquireLockFailedException exception)
-        {
-            Trace.TraceError("Another launcher update operation is already in progress: {0}", exception);
-            LauncherUpdateStatusMessage = "Outra atualização do launcher já está em andamento.";
-        }
-        catch (ChecksumFailedException exception)
-        {
-            Trace.TraceError("The downloaded launcher update failed checksum validation: {0}", exception);
-            LauncherUpdateStatusMessage = "O arquivo de atualização não passou na validação. Tente novamente.";
-        }
-        catch (HttpRequestException exception)
-        {
-            Trace.TraceError("Could not reach the launcher update service: {0}", exception);
-            LauncherUpdateStatusMessage = "Não foi possível verificar atualizações do launcher.";
-        }
-        catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
-        {
-            Trace.TraceError("The launcher update request timed out: {0}", exception);
-            LauncherUpdateStatusMessage = "A verificação de atualização expirou. Tente novamente.";
-        }
-        catch (IOException exception)
-        {
-            Trace.TraceError("Could not download or prepare the launcher update: {0}", exception);
-            LauncherUpdateStatusMessage = "Não foi possível preparar a atualização do launcher.";
-        }
-        catch (InvalidOperationException exception)
-        {
-            Trace.TraceError("The launcher update could not be applied: {0}", exception);
-            LauncherUpdateStatusMessage = "Não foi possível aplicar a atualização do launcher.";
-        }
-        finally
-        {
-            IsCheckingForLauncherUpdates = false;
-        }
-    }
-
-    [RelayCommand]
-    private async Task ForgotPasswordAsync(CancellationToken cancellationToken)
-    {
-        ErrorMessage = string.Empty;
-        StatusMessage = string.Empty;
-        if (string.IsNullOrWhiteSpace(Email))
-        {
-            ErrorMessage = "Informe seu e-mail para solicitar a recuperação da senha.";
-            return;
-        }
-
-        IsBusy = true;
-        try
-        {
-            await apiClient.RequestPasswordResetAsync(Email.Trim(), cancellationToken);
-            StatusMessage =
-                "Se houver uma conta com esse e-mail, enviaremos um link para redefinir a senha.";
-        }
-        catch (PlatformApiException exception)
-        {
-            ErrorMessage = exception.Message;
-        }
-        catch (HttpRequestException)
-        {
-            ErrorMessage = "Não foi possível conectar à plataforma. Tente novamente.";
-        }
-        catch (JsonException)
-        {
-            ErrorMessage = "A API retornou uma resposta inválida. Tente novamente mais tarde.";
-        }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            ErrorMessage = "A conexão com a plataforma expirou. Tente novamente.";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    [RelayCommand]
-    private async Task LogoutAsync(CancellationToken cancellationToken)
-    {
-        ErrorMessage = string.Empty;
-        IsBusy = true;
-
-        try
-        {
-            if (session is not null)
-            {
-                await apiClient.LogoutAsync(session, cancellationToken);
-            }
-        }
-        catch (PlatformApiException exception)
-        {
-            ErrorMessage = $"A sessão foi encerrada neste launcher, mas a API não confirmou o logout: {exception.Message}";
-        }
-        catch (HttpRequestException)
-        {
-            ErrorMessage = "A sessão foi encerrada neste launcher, mas não foi possível confirmar o logout na API.";
-        }
-        finally
-        {
-            session = null;
-            SignedInEmail = string.Empty;
-            IsAuthenticated = false;
-            IsBusy = false;
-        }
-    }
-
-    partial void OnErrorMessageChanged(string value)
-    {
-        OnPropertyChanged(nameof(HasError));
-    }
-
-    partial void OnStatusMessageChanged(string value)
-    {
-        OnPropertyChanged(nameof(HasStatusMessage));
-    }
-
-    partial void OnLauncherUpdateStatusMessageChanged(string value)
-    {
-        OnPropertyChanged(nameof(HasLauncherUpdateStatusMessage));
-    }
-
-    partial void OnRememberEmailChanged(bool value)
-    {
-        if (_isLoadingSettings || value)
-        {
-            return;
-        }
-
-        try
-        {
-            _settingsStore.ClearRememberedEmail();
-        }
-        catch (IOException)
-        {
-            ErrorMessage = "Não foi possível apagar o e-mail salvo neste dispositivo.";
-        }
-        catch (UnauthorizedAccessException)
-        {
-            ErrorMessage = "Não foi possível apagar o e-mail salvo neste dispositivo.";
-        }
+        SeedStorePlaceholders();
     }
 
     public void LoadRememberedEmail()
     {
-        _isLoadingSettings = true;
-        try
+        var settings = _settingsStore.Load();
+        if (!string.IsNullOrWhiteSpace(settings.RememberedEmail))
         {
-            Email = _settingsStore.LoadRememberedEmail() ?? string.Empty;
-            RememberEmail = !string.IsNullOrWhiteSpace(Email);
+            Email = settings.RememberedEmail;
+            RememberEmail = true;
         }
-        catch (IOException)
-        {
-            ErrorMessage = "Não foi possível carregar as preferências do launcher.";
-        }
-        catch (UnauthorizedAccessException)
-        {
-            ErrorMessage = "Não foi possível carregar as preferências do launcher.";
-        }
-        catch (JsonException)
-        {
-            ErrorMessage = "As preferências salvas do launcher estão inválidas.";
-        }
-        finally
-        {
-            _isLoadingSettings = false;
-        }
+
+        InstallRootPath = settings.InstallRootPath;
+        LaunchAtStartup = settings.LaunchAtStartup;
+        BackgroundDownloadEnabled = settings.BackgroundDownloadEnabled;
+        MinimizeToTrayOnGameLaunch = settings.MinimizeToTrayOnGameLaunch;
+        PreferredLanguage = settings.PreferredLanguage;
     }
 
-    private void SaveRememberedEmail(string email)
+    public void PersistLauncherSettings()
     {
-        try
-        {
-            if (RememberEmail)
-            {
-                _settingsStore.SaveRememberedEmail(email);
-            }
-            else
-            {
-                _settingsStore.ClearRememberedEmail();
-            }
-        }
-        catch (IOException)
-        {
-            StatusMessage = "Login realizado, mas não foi possível salvar o e-mail neste dispositivo.";
-        }
-        catch (UnauthorizedAccessException)
-        {
-            StatusMessage = "Login realizado, mas não foi possível salvar o e-mail neste dispositivo.";
-        }
+        _settingsStore.Save(new LauncherSettings(
+            RememberedEmail: RememberEmail ? Email.Trim() : string.Empty,
+            InstallRootPath: string.IsNullOrWhiteSpace(InstallRootPath)
+                ? LauncherSettingsStore.DefaultInstallRootPath
+                : InstallRootPath.Trim(),
+            LaunchAtStartup: LaunchAtStartup,
+            BackgroundDownloadEnabled: BackgroundDownloadEnabled,
+            MinimizeToTrayOnGameLaunch: MinimizeToTrayOnGameLaunch,
+            PreferredLanguage: PreferredLanguage));
     }
 
-    partial void OnCurrentSectionChanged(string value)
+    public void SetInstallRootPath(string folderPath)
     {
-        OnPropertyChanged(nameof(IsLibrarySection));
-        OnPropertyChanged(nameof(IsStoreSection));
-    }
-
-    /// <summary>
-    /// Opens the requested owned game, downloading its Windows build when it is not installed.
-    /// </summary>
-    public async Task HandleLaunchUriAsync(
-        string launchUri,
-        CancellationToken cancellationToken)
-    {
-        if (!LauncherProtocol.TryGetGameSlug(launchUri, out var gameSlug))
-        {
-            ErrorMessage = "O link recebido pelo launcher é inválido.";
-            return;
-        }
-
-        pendingGameSlug = gameSlug;
-        CurrentSection = "Library";
-        if (session is null)
-        {
-            ErrorMessage = "Entre na sua conta para abrir o jogo solicitado.";
-            return;
-        }
-
-        await ProcessPendingGameLaunchAsync(cancellationToken);
-    }
-
-    [RelayCommand]
-    private void ShowLibrary()
-    {
-        CurrentSection = "Library";
-        SelectedGame ??= PurchasedGames.FirstOrDefault();
-    }
-
-    [RelayCommand]
-    private void ShowStore()
-    {
-        CurrentSection = "Store";
-    }
-
-    [RelayCommand]
-    private void OpenProfile()
-    {
-        IsProfileModalOpen = true;
-    }
-
-    [RelayCommand]
-    private void CloseProfile()
-    {
-        IsProfileModalOpen = false;
-    }
-
-    [RelayCommand]
-    private void SelectProfileIcon(string iconId)
-    {
-        if (int.TryParse(iconId, out var parsedIconId))
-        {
-            ProfileIconId = parsedIconId;
-        }
-    }
-
-    partial void OnProfileIconIdChanged(int value)
-    {
-        ProfileIconGlyph = value switch
-        {
-            2 => "●",
-            3 => "▲",
-            4 => "■",
-            5 => "★",
-            6 => "⬟",
-            7 => "♥",
-            8 => "☾",
-            _ => "◆"
-        };
-
-        OnPropertyChanged(nameof(IsProfileIcon1));
-        OnPropertyChanged(nameof(IsProfileIcon2));
-        OnPropertyChanged(nameof(IsProfileIcon3));
-        OnPropertyChanged(nameof(IsProfileIcon4));
-        OnPropertyChanged(nameof(IsProfileIcon5));
-        OnPropertyChanged(nameof(IsProfileIcon6));
-        OnPropertyChanged(nameof(IsProfileIcon7));
-        OnPropertyChanged(nameof(IsProfileIcon8));
-    }
-
-    [RelayCommand]
-    private async Task SaveProfileAsync(CancellationToken cancellationToken)
-    {
-        if (session is null)
+        if (string.IsNullOrWhiteSpace(folderPath))
         {
             return;
         }
 
+        InstallRootPath = folderPath.Trim();
+        PersistLauncherSettings();
+        RefreshInstalledStatesForAllGames();
+        StatusMessage = $"Pasta de instalação atualizada: {InstallRootPath}";
+    }
+
+    public void AttachManualExecutable(string executablePath)
+    {
+        if (SelectedGame is null || string.IsNullOrWhiteSpace(executablePath))
+        {
+            return;
+        }
+
+        if (!SelectedGame.ExecutableCandidates.Contains(executablePath, StringComparer.OrdinalIgnoreCase))
+        {
+            SelectedGame.ExecutableCandidates.Insert(0, executablePath);
+        }
+
+        SelectedGame.SelectedExecutablePath = executablePath;
+        SelectedGame.IsInstalled = true;
+        SelectedGame.IsExecutableSelectionRequired = false;
+        SelectedGame.Status = "Pronto para jogar";
+        SelectedGame.InstalledVersion = "Local (.exe)";
+        ApplyLibraryFilters();
+        StatusMessage = $"Executável vinculado a {SelectedGame.Title}.";
+    }
+
+    [RelayCommand]
+    private void SetSection(string section)
+    {
+        if (string.IsNullOrWhiteSpace(section))
+        {
+            return;
+        }
+
+        ActiveSection = section;
+        IsStudioDetailOpen = false;
+        IsGameDetailModalOpen = false;
         ErrorMessage = string.Empty;
+    }
+
+    [RelayCommand]
+    private void SetLibraryTab(string tab)
+    {
+        if (string.IsNullOrWhiteSpace(tab))
+        {
+            return;
+        }
+
+        SelectedLibraryTab = tab;
+        ApplyLibraryFilters();
+    }
+
+    [RelayCommand]
+    private void SetSocialTab(string tab)
+    {
+        if (string.IsNullOrWhiteSpace(tab))
+        {
+            return;
+        }
+
+        ActiveSocialTab = tab;
+        SocialFeedbackMessage = string.Empty;
+    }
+
+    [RelayCommand]
+    private void SetSettingsSubTab(string tab)
+    {
+        if (string.IsNullOrWhiteSpace(tab))
+        {
+            return;
+        }
+
+        SelectedSettingsSubTab = tab;
+        if (tab == "Segurança" && IsAuthenticated)
+        {
+            _ = LoadSessionsAsync();
+        }
+        else if (tab == "Conquistas" && IsAuthenticated)
+        {
+            _ = LoadPlatformAchievementsAsync();
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleSocialDrawer()
+    {
+        IsSocialDrawerVisible = !IsSocialDrawerVisible;
+    }
+
+    [RelayCommand]
+    private void ToggleNotificationsDrawer()
+    {
+        IsNotificationsDrawerOpen = !IsNotificationsDrawerOpen;
+    }
+
+    [RelayCommand]
+    private async Task LoginAsync()
+    {
+        ErrorMessage = string.Empty;
+        StatusMessage = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(Password))
+        {
+            ErrorMessage = "Informe seu e-mail e senha para entrar.";
+            return;
+        }
+
         IsBusy = true;
+        BusyText = "Autenticando na ON FIRE...";
+
         try
         {
-            var profile = await apiClient.UpdateProfileAsync(
-                session,
-                PlayerName.Trim(),
-                ProfileIconId,
-                cancellationToken);
-            PlayerName = profile.PlayerName ?? PlayerName;
-            ProfileIconId = profile.ProfileIconId;
-            AccountInitial = GetAccountInitial(profile.PlayerName ?? session.Email);
-            IsProfileModalOpen = false;
+            await _apiClient.LoginAsync(Email, Password, CancellationToken.None);
+            Password = string.Empty;
+            PersistLauncherSettings();
+            IsAuthenticated = true;
+            await LoadAuthenticatedStateAsync(CancellationToken.None);
+
+            if (!string.IsNullOrWhiteSpace(_pendingLaunchUri))
+            {
+                var uri = _pendingLaunchUri;
+                _pendingLaunchUri = null;
+                await HandleLaunchUriAsync(uri, CancellationToken.None);
+            }
         }
-        catch (PlatformApiException exception)
+        catch (Exception exception)
         {
-            ErrorMessage = exception.Message;
-        }
-        catch (HttpRequestException)
-        {
-            ErrorMessage = "Não foi possível salvar o perfil.";
+            ErrorMessage = MapFriendlyError(exception, "Não foi possível entrar.");
         }
         finally
         {
@@ -530,412 +503,1857 @@ public partial class MainViewModel(
     }
 
     [RelayCommand]
-    private void BuyGame(StoreGameViewModel? game)
+    private async Task ForgotPasswordAsync()
     {
-        if (game is null || game.IsPurchased)
+        ErrorMessage = string.Empty;
+        StatusMessage = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(Email))
         {
+            ErrorMessage = "Digite seu e-mail acima para receber o link de recuperação.";
             return;
         }
 
-        if (game.Slug == ServerManagedGameSlug)
-        {
-            ErrorMessage = "Dash & Crash só é adicionado pela licença sandbox confirmada na API.";
-            return;
-        }
+        IsBusy = true;
+        BusyText = "Enviando e-mail de recuperação...";
 
-        if (session is not null)
+        try
         {
-            var libraryGame = new LibraryGameViewModel
-            {
-                Title = game.Title,
-                Slug = game.Slug,
-                Genre = game.Genre,
-                Description = game.Description,
-                Status = "Disponível",
-                LastPlayed = "Nunca iniciado",
-                PlayTime = "0 horas",
-                InstalledVersion = "Não instalado"
-            };
-            PurchasedGames.Add(libraryGame);
-            game.IsPurchased = true;
-            libraryByAccount[NormalizeAccountKey(session.Email)] = PurchasedGames;
-            SelectedGame = libraryGame;
-            CurrentSection = "Library";
+            StatusMessage = await _apiClient.ForgotPasswordAsync(Email, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = MapFriendlyError(exception, "Não foi possível enviar a recuperação.");
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 
-    private void RestoreLibrary(string email)
+    [RelayCommand]
+    private async Task LogoutAsync()
     {
-        var key = NormalizeAccountKey(email);
-        if (libraryByAccount.TryGetValue(key, out var accountLibrary))
+        _activeDownloadCts?.Cancel();
+        await _chatRealtime.DisconnectAsync();
+        await _apiClient.LogoutAsync(CancellationToken.None);
+
+        IsAuthenticated = false;
+        IsProfileModalOpen = false;
+        IsStudioDetailOpen = false;
+        IsGameDetailModalOpen = false;
+        IsNotificationsDrawerOpen = false;
+        Games.Clear();
+        FilteredGames.Clear();
+        QuickLaunchGames.Clear();
+        Friends.Clear();
+        ChatMessages.Clear();
+        Notifications.Clear();
+        ActiveSessions.Clear();
+        SelectedGame = null;
+        SelectedChatFriend = null;
+        UnreadNotificationsCount = 0;
+        ProfileName = string.Empty;
+        StatusMessage = "Sessão encerrada.";
+    }
+
+    [RelayCommand]
+    private async Task RefreshAllAsync()
+    {
+        if (!IsAuthenticated)
         {
-            PurchasedGames.Clear();
-            foreach (var game in accountLibrary.Where(
-                         game => !string.Equals(
-                             game.Slug,
-                             ServerManagedGameSlug,
-                             StringComparison.OrdinalIgnoreCase)))
-            {
-                PurchasedGames.Add(game);
-            }
-        }
-        else
-        {
-            PurchasedGames.Clear();
-            libraryByAccount[key] = PurchasedGames;
+            return;
         }
 
-        foreach (var storeGame in StoreGames)
+        IsBusy = true;
+        BusyText = "Sincronizando catálogo, biblioteca e social...";
+
+        try
         {
-            storeGame.IsPurchased = PurchasedGames.Any(
-                game => string.Equals(game.Slug, storeGame.Slug, StringComparison.OrdinalIgnoreCase));
+            await LoadAuthenticatedStateAsync(CancellationToken.None);
+            StatusMessage = "Plataforma sincronizada.";
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = MapFriendlyError(exception, "Não foi possível atualizar os dados.");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task LoadStoreGamesAsync()
+    {
+        ErrorMessage = string.Empty;
+        try
+        {
+            var catalog = await _apiClient.GetStoreGamesAsync(
+                StoreSearchQuery,
+                SelectedStoreCategory,
+                SelectedStorePlatform,
+                CancellationToken.None);
+
+            StoreGames.Clear();
+            foreach (var card in catalog)
+            {
+                StoreGames.Add(MapStoreGameCard(card));
+            }
+
+            if (StoreGames.Count == 0 && string.IsNullOrWhiteSpace(StoreSearchQuery))
+            {
+                SeedStorePlaceholders();
+            }
+        }
+        catch
+        {
+            if (StoreGames.Count == 0)
+            {
+                SeedStorePlaceholders();
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task SetStoreCategoryAsync(string category)
+    {
+        SelectedStoreCategory = string.IsNullOrWhiteSpace(category) ? "Todos" : category;
+        await LoadStoreGamesAsync();
+    }
+
+    [RelayCommand]
+    private async Task SetStorePlatformAsync(string platform)
+    {
+        SelectedStorePlatform = string.IsNullOrWhiteSpace(platform) ? "Todos" : platform;
+        await LoadStoreGamesAsync();
+    }
+
+    [RelayCommand]
+    private async Task OpenStoreGameDetailAsync(StoreGameViewModel? card)
+    {
+        if (card is null)
+        {
+            return;
+        }
+
+        InspectedStoreGame = card;
+        IsGameDetailModalOpen = true;
+
+        try
+        {
+            var detail = await _apiClient.GetStoreGameDetailAsync(card.Slug, CancellationToken.None);
+            InspectedStoreGame = MapStoreGameDetail(detail, card);
+        }
+        catch
+        {
+        }
+    }
+
+    [RelayCommand]
+    private void CloseGameDetail()
+    {
+        IsGameDetailModalOpen = false;
+    }
+
+    [RelayCommand]
+    private async Task AcquireFreeGameAsync(StoreGameViewModel? game)
+    {
+        if (game is null || !IsAuthenticated)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        BusyText = $"Adquirindo {game.Title} gratuitamente...";
+
+        try
+        {
+            var result = await _apiClient.CheckoutGamesAsync([game.Slug], "free", CancellationToken.None);
+            game.IsPurchased = true;
+            game.IsWishlisted = false;
+            await Task.WhenAll(
+                LoadLibraryAsync(CancellationToken.None),
+                LoadStoreGamesAsync(),
+                LoadNotificationsAsync(CancellationToken.None));
+            IsGameDetailModalOpen = false;
+            ActiveSection = "Library";
+            StatusMessage = result.Message;
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = MapFriendlyError(exception, $"Não foi possível adquirir {game.Title}.");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenStudioAsync(string? studioSlug)
+    {
+        if (string.IsNullOrWhiteSpace(studioSlug))
+        {
+            return;
+        }
+
+        IsBusy = true;
+        BusyText = "Abrindo página da produtora...";
+
+        try
+        {
+            var studio = await _apiClient.GetStudioDetailAsync(studioSlug, CancellationToken.None);
+            var detailVm = new StoreStudioDetailViewModel
+            {
+                Name = studio.Name,
+                Slug = studio.Slug,
+                Description = studio.Description ?? "Produtora oficial publicada na ON FIRE.",
+                WebsiteUrl = studio.WebsiteUrl ?? string.Empty,
+                IsVerified = studio.IsVerified,
+                FollowerCount = studio.FollowerCount,
+                IsFollowing = studio.IsFollowing
+            };
+
+            foreach (var game in studio.Games)
+            {
+                detailVm.Games.Add(MapStoreGameCard(game));
+            }
+
+            CurrentStudioDetail = detailVm;
+            IsGameDetailModalOpen = false;
+            IsStudioDetailOpen = true;
+            ActiveSection = "Store";
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = MapFriendlyError(exception, "Não foi possível carregar a página da produtora.");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void CloseStudio()
+    {
+        IsStudioDetailOpen = false;
+    }
+
+    [RelayCommand]
+    private async Task ToggleFollowStudioAsync()
+    {
+        if (CurrentStudioDetail is null || !IsAuthenticated)
+        {
+            return;
+        }
+
+        try
+        {
+            if (CurrentStudioDetail.IsFollowing)
+            {
+                await _apiClient.UnfollowStudioAsync(CurrentStudioDetail.Slug, CancellationToken.None);
+                CurrentStudioDetail.IsFollowing = false;
+                CurrentStudioDetail.FollowerCount = Math.Max(0, CurrentStudioDetail.FollowerCount - 1);
+            }
+            else
+            {
+                await _apiClient.FollowStudioAsync(CurrentStudioDetail.Slug, CancellationToken.None);
+                CurrentStudioDetail.IsFollowing = true;
+                CurrentStudioDetail.FollowerCount += 1;
+            }
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = MapFriendlyError(exception, "Não foi possível atualizar o acompanhamento da produtora.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task ToggleWishlistAsync(StoreGameViewModel? game)
+    {
+        if (game is null || !IsAuthenticated)
+        {
+            return;
+        }
+
+        try
+        {
+            if (game.IsWishlisted)
+            {
+                await _apiClient.RemoveWishlistAsync(game.Slug, CancellationToken.None);
+                game.IsWishlisted = false;
+                StatusMessage = $"{game.Title} removido da Lista de Desejos.";
+            }
+            else
+            {
+                await _apiClient.AddWishlistAsync(game.Slug, CancellationToken.None);
+                game.IsWishlisted = true;
+                StatusMessage = $"{game.Title} adicionado à Lista de Desejos.";
+            }
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = MapFriendlyError(exception, "Não foi possível atualizar a Lista de Desejos.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task ToggleFavoriteAsync(LibraryGameViewModel? game)
+    {
+        if (game is null || !IsAuthenticated)
+        {
+            return;
+        }
+
+        var nextState = !game.IsFavorite;
+        try
+        {
+            await _apiClient.SetLibraryFavoriteAsync(game.Slug, nextState, CancellationToken.None);
+            game.IsFavorite = nextState;
+            ApplyLibraryFilters();
+            StatusMessage = nextState
+                ? $"{game.Title} marcado como favorito."
+                : $"{game.Title} removido dos favoritos.";
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = MapFriendlyError(exception, "Não foi possível salvar favorito.");
+        }
+    }
+
+    [RelayCommand]
+    private void SelectGame(LibraryGameViewModel? game)
+    {
+        if (game is null)
+        {
+            return;
+        }
+
+        SelectedGame = game;
+        IsStudioDetailOpen = false;
+        ActiveSection = "Library";
+    }
+
+    [RelayCommand]
+    private async Task DownloadWindowsBuildAsync(LibraryGameViewModel? targetGame)
+    {
+        var game = targetGame ?? SelectedGame;
+        if (game is null)
+        {
+            return;
+        }
+
+        if (!game.CanDownloadWindows)
+        {
+            return;
+        }
+
+        ErrorMessage = string.Empty;
+        StatusMessage = string.Empty;
+
+        _activeDownloadCts?.Cancel();
+        _activeDownloadCts?.Dispose();
+        _activeDownloadCts = new CancellationTokenSource();
+        var cancellationToken = _activeDownloadCts.Token;
+
+        var queueItem = DownloadQueue.FirstOrDefault(item =>
+            string.Equals(item.Slug, game.Slug, StringComparison.OrdinalIgnoreCase));
+        if (queueItem is null)
+        {
+            queueItem = new DownloadQueueItemViewModel
+            {
+                Slug = game.Slug,
+                Title = game.Title
+            };
+            DownloadQueue.Insert(0, queueItem);
+        }
+
+        queueItem.IsCancelled = false;
+        queueItem.IsCompleted = false;
+        queueItem.IsActive = true;
+        queueItem.Percent = 0;
+        queueItem.PercentLabel = "0%";
+        queueItem.StatusLabel = "Preparando download...";
+        queueItem.SizeSummary = "Iniciando...";
+        queueItem.RemainingSummary = string.Empty;
+        queueItem.EtaLabel = string.Empty;
+
+        ActiveDownload = queueItem;
+        OnPropertyChanged(nameof(HasActiveDownload));
+        OnPropertyChanged(nameof(HasNoDownloads));
+
+        game.IsDownloading = true;
+        game.DownloadPercent = 0;
+        game.Status = "Baixando...";
+        ApplyLibraryFilters();
+
+        try
+        {
+            var access = await _apiClient.GetBuildAccessAsync(game.Slug, "windows", cancellationToken);
+            if (!Uri.TryCreate(access.Url, UriKind.Absolute, out var archiveUri)
+                || archiveUri.Scheme != Uri.UriSchemeHttps)
+            {
+                throw new InvalidOperationException("O servidor não retornou um link seguro para baixar este jogo.");
+            }
+
+            var progress = new Progress<GameDownloadProgress>(update =>
+            {
+                game.DownloadPercent = update.Percent;
+                queueItem.Percent = update.Percent;
+                queueItem.PercentLabel = $"{Math.Round(update.Percent):0}%";
+                queueItem.StatusLabel = update.PhaseText;
+
+                if (update.TotalBytes is > 0)
+                {
+                    var totalMb = update.TotalBytes.Value / (1024.0 * 1024.0);
+                    var downloadedMb = update.BytesDownloaded / (1024.0 * 1024.0);
+                    var remainingMb = Math.Max(0, totalMb - downloadedMb);
+
+                    queueItem.SizeSummary = FormatSizePair(downloadedMb, totalMb);
+                    queueItem.RemainingSummary = $"Falta {FormatSingleSize(remainingMb)}";
+                    game.DownloadProgressText = $"{queueItem.PercentLabel} · {queueItem.SizeSummary}";
+                }
+                else
+                {
+                    queueItem.SizeSummary = update.PhaseText;
+                    queueItem.RemainingSummary = string.Empty;
+                    game.DownloadProgressText = $"{queueItem.PercentLabel} · {update.PhaseText}";
+                }
+
+                queueItem.EtaLabel = update.EstimatedRemaining is { TotalSeconds: >= 1 } eta
+                    ? FormatEta(eta)
+                    : string.Empty;
+            });
+
+            var executables = await _installationService.DownloadAndInstallAsync(
+                archiveUri,
+                game.Slug,
+                InstallRootPath,
+                progress,
+                cancellationToken);
+
+            ApplyInstalledExecutables(game, executables);
+            queueItem.IsActive = false;
+            queueItem.IsCompleted = true;
+            queueItem.Percent = 100;
+            queueItem.PercentLabel = "100%";
+            queueItem.StatusLabel = "Instalado e pronto";
+            queueItem.RemainingSummary = string.Empty;
+            queueItem.EtaLabel = string.Empty;
+            StatusMessage = $"{game.Title} instalado com sucesso.";
+        }
+        catch (OperationCanceledException)
+        {
+            queueItem.IsActive = false;
+            queueItem.IsCancelled = true;
+            queueItem.StatusLabel = "Download cancelado";
+            queueItem.EtaLabel = string.Empty;
+            game.Status = game.IsInstalled ? "Pronto para jogar" : "Na biblioteca";
+            StatusMessage = $"Download de {game.Title} cancelado.";
+        }
+        catch (Exception exception)
+        {
+            queueItem.IsActive = false;
+            queueItem.StatusLabel = "Falha no download";
+            queueItem.EtaLabel = string.Empty;
+            ErrorMessage = MapFriendlyError(exception, $"Não foi possível baixar {game.Title}.");
+            game.Status = game.IsInstalled ? "Pronto para jogar" : "Na biblioteca";
+        }
+        finally
+        {
+            game.IsDownloading = false;
+            game.DownloadProgressText = string.Empty;
+            OnPropertyChanged(nameof(HasActiveDownload));
+            ApplyLibraryFilters();
+        }
+    }
+
+    [RelayCommand]
+    private void CancelActiveDownload()
+    {
+        _activeDownloadCts?.Cancel();
+    }
+
+    [RelayCommand]
+    private void SelectExecutable(string executablePath)
+    {
+        if (SelectedGame is null || string.IsNullOrWhiteSpace(executablePath))
+        {
+            return;
+        }
+
+        SelectedGame.SelectedExecutablePath = executablePath;
+        SelectedGame.IsExecutableSelectionRequired = false;
+        SelectedGame.Status = "Pronto para jogar";
+    }
+
+    [RelayCommand]
+    private async Task PlayPrimaryActionAsync(LibraryGameViewModel? targetGame)
+    {
+        var game = targetGame ?? SelectedGame;
+        if (game is null)
+        {
+            return;
+        }
+
+        if (game.IsInstalled)
+        {
+            PlayInstalledBuild(game);
+            return;
+        }
+
+        if (game.CanDownloadWindows)
+        {
+            await DownloadWindowsBuildAsync(game);
+            return;
+        }
+
+        if (game.CanPlayWebGl)
+        {
+            await PlayWebGlBuildAsync(game);
+        }
+    }
+
+    [RelayCommand]
+    private void PlayInstalledBuild(LibraryGameViewModel? targetGame)
+    {
+        var game = targetGame ?? SelectedGame;
+        if (game is null)
+        {
+            return;
+        }
+
+        ErrorMessage = string.Empty;
+
+        var executablePath = game.SelectedExecutablePath;
+        if (string.IsNullOrWhiteSpace(executablePath) || !File.Exists(executablePath))
+        {
+            var discovered = _installationService.FindInstalledExecutables(game.Slug, InstallRootPath);
+            ApplyInstalledExecutables(game, discovered);
+            executablePath = game.SelectedExecutablePath;
+        }
+
+        if (string.IsNullOrWhiteSpace(executablePath))
+        {
+            ErrorMessage = game.IsExecutableSelectionRequired
+                ? $"Selecione qual arquivo executar para iniciar {game.Title}."
+                : $"O jogo {game.Title} ainda não está instalado no computador.";
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = executablePath,
+                WorkingDirectory = Path.GetDirectoryName(executablePath) ?? string.Empty,
+                UseShellExecute = true
+            });
+            game.LastPlayed = "Agora";
+            StatusMessage = $"Iniciando {game.Title}...";
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = $"Não foi possível abrir {game.Title}: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task PlayWebGlBuildAsync(LibraryGameViewModel? targetGame)
+    {
+        var game = targetGame ?? SelectedGame;
+        if (game is null)
+        {
+            return;
+        }
+
+        ErrorMessage = string.Empty;
+        StatusMessage = string.Empty;
+
+        try
+        {
+            var access = await _apiClient.GetBuildAccessAsync(game.Slug, "webgl", CancellationToken.None);
+            if (!Uri.TryCreate(access.Url, UriKind.Absolute, out var webGlUri)
+                || webGlUri.Scheme != Uri.UriSchemeHttps)
+            {
+                throw new InvalidOperationException("O link da versão WebGL é inválido.");
+            }
+
+            OpenExternalHttpsUrl(webGlUri);
+            StatusMessage = $"{game.Title} aberto no navegador (WebGL).";
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = MapFriendlyError(exception, $"Não foi possível abrir {game.Title} no navegador.");
+        }
+    }
+
+    [RelayCommand]
+    private void OpenStoreGameWeb(StoreGameViewModel? game)
+    {
+        var url = game is not null
+            ? $"https://plataforma.crefeed.com.br/jogos/{Uri.EscapeDataString(game.Slug)}"
+            : StoreWebUrl;
+
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
+        {
+            OpenExternalHttpsUrl(uri);
+        }
+    }
+
+    [RelayCommand]
+    private void SelectProfileIcon(string? iconIdText)
+    {
+        if (int.TryParse(iconIdText, out var iconId) && iconId is >= 1 and <= 16)
+        {
+            ProfileIconId = iconId;
+            OnPropertyChanged(nameof(SelectedProfileAvatarHex));
+        }
+    }
+
+    [RelayCommand]
+    private void SelectBannerTheme(string? themeIdText)
+    {
+        if (int.TryParse(themeIdText, out var themeId) && themeId is >= 1 and <= 12)
+        {
+            BannerThemeId = themeId;
+            OnPropertyChanged(nameof(SelectedBannerColorHex));
+        }
+    }
+
+    [RelayCommand]
+    private async Task SaveProfileAsync()
+    {
+        ProfileErrorMessage = string.Empty;
+        ProfileStatusMessage = string.Empty;
+
+        var trimmedName = ProfileName.Trim();
+        if (trimmedName.Length < 3 || trimmedName.Length > 24)
+        {
+            ProfileErrorMessage = "A gamertag precisa ter entre 3 e 24 caracteres.";
+            return;
+        }
+
+        if (trimmedName.Any(ch => !char.IsAsciiLetterOrDigit(ch) && ch != '_'))
+        {
+            ProfileErrorMessage = "Use apenas letras, números e underline (_) na gamertag.";
+            return;
+        }
+
+        IsBusy = true;
+        BusyText = "Salvando perfil...";
+
+        try
+        {
+            var updated = await _apiClient.UpdateProfileAsync(
+                new UpdatePlayerProfileRequest(
+                    PlayerName: trimmedName,
+                    ProfileIconId: ProfileIconId,
+                    Bio: string.IsNullOrWhiteSpace(ProfileBio) ? null : ProfileBio.Trim(),
+                    BannerThemeId: BannerThemeId,
+                    ProfileVisibility: ProfileVisibility,
+                    LibraryVisibility: LibraryVisibility,
+                    InventoryVisibility: InventoryVisibility,
+                    FriendRequestPolicy: FriendRequestPolicy,
+                    PreferredLanguage: PreferredLanguage),
+                CancellationToken.None);
+
+            ApplyLoadedProfile(updated);
+            PersistLauncherSettings();
+            ProfileStatusMessage = "Perfil e privacidade atualizados.";
+            StatusMessage = "Perfil atualizado na ON FIRE.";
+        }
+        catch (Exception exception)
+        {
+            ProfileErrorMessage = MapFriendlyError(exception, "Não foi possível salvar o perfil.");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ChangePasswordAsync()
+    {
+        SecurityErrorMessage = string.Empty;
+        SecurityStatusMessage = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(CurrentPassword) || string.IsNullOrWhiteSpace(NewPassword))
+        {
+            SecurityErrorMessage = "Preencha sua senha atual e a nova senha.";
+            return;
+        }
+
+        if (NewPassword.Length < 12)
+        {
+            SecurityErrorMessage = "A nova senha precisa ter no mínimo 12 caracteres.";
+            return;
+        }
+
+        if (!string.Equals(NewPassword, ConfirmNewPassword, StringComparison.Ordinal))
+        {
+            SecurityErrorMessage = "A confirmação da nova senha não confere.";
+            return;
+        }
+
+        IsBusy = true;
+        BusyText = "Atualizando senha...";
+
+        try
+        {
+            await _apiClient.ChangePasswordAsync(
+                CurrentPassword,
+                NewPassword,
+                RevokeOtherSessionsOnPasswordChange,
+                CancellationToken.None);
+
+            CurrentPassword = string.Empty;
+            NewPassword = string.Empty;
+            ConfirmNewPassword = string.Empty;
+            SecurityStatusMessage = "Senha alterada com sucesso.";
+            await LoadSessionsAsync();
+        }
+        catch (Exception exception)
+        {
+            SecurityErrorMessage = MapFriendlyError(exception, "Não foi possível alterar a senha.");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task LoadSessionsAsync()
+    {
+        if (!IsAuthenticated)
+        {
+            return;
+        }
+
+        try
+        {
+            var sessions = await _apiClient.GetSessionsAsync(CancellationToken.None);
+            ActiveSessions.Clear();
+            foreach (var session in sessions)
+            {
+                ActiveSessions.Add(new SessionDeviceViewModel
+                {
+                    FamilyId = session.FamilyId,
+                    ClientPlatform = string.IsNullOrWhiteSpace(session.ClientPlatform) ? "Web" : session.ClientPlatform,
+                    DeviceName = string.IsNullOrWhiteSpace(session.DeviceName) ? "Dispositivo conectado" : session.DeviceName,
+                    LastUsedLabel = session.LastUsedAtUtc.HasValue
+                        ? $"Último uso: {session.LastUsedAtUtc.Value.ToLocalTime():dd/MM/yyyy HH:mm}"
+                        : $"Criado em: {session.CreatedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm}",
+                    ExpiresLabel = $"Expira em {session.ExpiresAtUtc.ToLocalTime():dd/MM/yyyy}"
+                });
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    [RelayCommand]
+    private async Task RevokeSessionAsync(SessionDeviceViewModel? session)
+    {
+        if (session is null || !IsAuthenticated)
+        {
+            return;
+        }
+
+        try
+        {
+            await _apiClient.RevokeSessionAsync(session.FamilyId, CancellationToken.None);
+            ActiveSessions.Remove(session);
+            SecurityStatusMessage = $"Sessão em '{session.DeviceName}' encerrada.";
+        }
+        catch (Exception exception)
+        {
+            SecurityErrorMessage = MapFriendlyError(exception, "Não foi possível encerrar a sessão.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task RevokeOtherSessionsAsync()
+    {
+        if (!IsAuthenticated)
+        {
+            return;
+        }
+
+        try
+        {
+            await _apiClient.RevokeOtherSessionsAsync(CancellationToken.None);
+            SecurityStatusMessage = "Todas as outras sessões foram desconectadas.";
+            await LoadSessionsAsync();
+        }
+        catch (Exception exception)
+        {
+            SecurityErrorMessage = MapFriendlyError(exception, "Não foi possível desconectar outros dispositivos.");
+        }
+    }
+
+    [RelayCommand]
+    private void SaveLauncherPreferences()
+    {
+        PersistLauncherSettings();
+        StatusMessage = "Preferências do Desktop ON FIRE salvas.";
+    }
+
+    [RelayCommand]
+    private async Task SearchPlayersAsync()
+    {
+        SocialFeedbackMessage = string.Empty;
+        var q = SocialSearchQuery.Trim();
+        if (q.Length < 3)
+        {
+            SocialFeedbackMessage = "Digite pelo menos 3 caracteres para buscar uma gamertag.";
+            return;
+        }
+
+        try
+        {
+            var results = await _apiClient.SearchPlayersAsync(q, CancellationToken.None);
+            SocialSearchResults.Clear();
+            foreach (var result in results)
+            {
+                SocialSearchResults.Add(new SocialSearchResultViewModel
+                {
+                    UserId = result.UserId,
+                    PlayerName = result.PlayerName,
+                    ProfileIconId = result.ProfileIconId
+                });
+            }
+
+            if (SocialSearchResults.Count == 0)
+            {
+                SocialFeedbackMessage = "Nenhum jogador encontrado com essa gamertag.";
+            }
+        }
+        catch (Exception exception)
+        {
+            SocialFeedbackMessage = MapFriendlyError(exception, "Erro ao buscar jogadores.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task SendFriendRequestAsync(SocialSearchResultViewModel? target)
+    {
+        if (target is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _apiClient.SendFriendRequestAsync(target.UserId, CancellationToken.None);
+            target.RequestSent = true;
+            SocialFeedbackMessage = $"Pedido de amizade enviado para {target.PlayerName}.";
+            await LoadSocialStateAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            SocialFeedbackMessage = MapFriendlyError(exception, "Não foi possível enviar pedido.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task AcceptFriendRequestAsync(SocialRequestViewModel? request)
+    {
+        if (request is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _apiClient.AcceptFriendRequestAsync(request.RequestId, CancellationToken.None);
+            SocialFeedbackMessage = $"{request.PlayerName} agora está na sua lista de amigos.";
+            await LoadSocialStateAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            SocialFeedbackMessage = MapFriendlyError(exception, "Não foi possível aceitar pedido.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeclineFriendRequestAsync(SocialRequestViewModel? request)
+    {
+        if (request is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _apiClient.DeclineFriendRequestAsync(request.RequestId, CancellationToken.None);
+            await LoadSocialStateAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            SocialFeedbackMessage = MapFriendlyError(exception, "Não foi possível recusar pedido.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task CancelFriendRequestAsync(SocialRequestViewModel? request)
+    {
+        if (request is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _apiClient.CancelFriendRequestAsync(request.RequestId, CancellationToken.None);
+            await LoadSocialStateAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            SocialFeedbackMessage = MapFriendlyError(exception, "Não foi possível cancelar pedido.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task RemoveFriendAsync(SocialFriendViewModel? friend)
+    {
+        if (friend is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _apiClient.RemoveFriendAsync(friend.UserId, CancellationToken.None);
+            if (SelectedChatFriend?.UserId == friend.UserId)
+            {
+                SelectedChatFriend = null;
+                ChatMessages.Clear();
+            }
+
+            await LoadSocialStateAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            SocialFeedbackMessage = MapFriendlyError(exception, "Não foi possível remover amigo.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task BlockFriendAsync(SocialFriendViewModel? friend)
+    {
+        if (friend is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _apiClient.BlockPlayerAsync(friend.UserId, CancellationToken.None);
+            if (SelectedChatFriend?.UserId == friend.UserId)
+            {
+                SelectedChatFriend = null;
+                ChatMessages.Clear();
+            }
+
+            SocialFeedbackMessage = $"{friend.PlayerName} foi bloqueado.";
+            await LoadSocialStateAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            SocialFeedbackMessage = MapFriendlyError(exception, "Não foi possível bloquear.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task UnblockPlayerAsync(SocialBlockedViewModel? blocked)
+    {
+        if (blocked is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _apiClient.UnblockPlayerAsync(blocked.UserId, CancellationToken.None);
+            await LoadSocialStateAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            SocialFeedbackMessage = MapFriendlyError(exception, "Não foi possível desbloquear.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task SelectChatFriendAsync(SocialFriendViewModel? friend)
+    {
+        if (friend is null)
+        {
+            return;
+        }
+
+        SelectedChatFriend = friend;
+        friend.UnreadCount = 0;
+        OnPropertyChanged(nameof(HasSelectedChatFriend));
+        OnPropertyChanged(nameof(CurrentChatHeader));
+
+        ChatMessages.Clear();
+        try
+        {
+            var history = await _apiClient.GetChatHistoryAsync(friend.UserId, 1, 50, CancellationToken.None);
+            foreach (var message in history.Messages.OrderBy(item => item.CreatedAtUtc))
+            {
+                ChatMessages.Add(MapChatMessage(message, friend.PlayerName));
+            }
+
+            if (_chatRealtime.IsConnected)
+            {
+                await _chatRealtime.JoinConversationAsync(friend.UserId, CancellationToken.None);
+                await _chatRealtime.MarkAsReadAsync(friend.UserId, CancellationToken.None);
+            }
+            else
+            {
+                await _apiClient.MarkConversationReadAsync(friend.UserId, CancellationToken.None);
+            }
+        }
+        catch (Exception exception)
+        {
+            SocialFeedbackMessage = MapFriendlyError(exception, "Não foi possível carregar o histórico de chat.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task SendChatMessageAsync()
+    {
+        if (SelectedChatFriend is null)
+        {
+            return;
+        }
+
+        var trimmed = ChatDraftText.Trim();
+        if (trimmed.Length == 0 || trimmed.Length > 2000)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!_chatRealtime.IsConnected && _apiClient.BaseAddress is not null)
+            {
+                await _chatRealtime.ConnectAsync(
+                    _apiClient.BaseAddress,
+                    () => _apiClient.AccessToken,
+                    CancellationToken.None);
+                await _chatRealtime.JoinConversationAsync(SelectedChatFriend.UserId, CancellationToken.None);
+            }
+
+            await _chatRealtime.SendMessageAsync(SelectedChatFriend.UserId, trimmed, CancellationToken.None);
+            ChatDraftText = string.Empty;
+        }
+        catch (Exception exception)
+        {
+            SocialFeedbackMessage = MapFriendlyError(exception, "Não foi possível enviar a mensagem.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task MarkNotificationReadAsync(NotificationItemViewModel? item)
+    {
+        if (item is null || item.IsRead)
+        {
+            return;
+        }
+
+        try
+        {
+            await _apiClient.MarkNotificationReadAsync(item.Id, CancellationToken.None);
+            item.IsRead = true;
+            UnreadNotificationsCount = Math.Max(0, UnreadNotificationsCount - 1);
+            OnPropertyChanged(nameof(HasUnreadNotifications));
+        }
+        catch
+        {
+        }
+    }
+
+    [RelayCommand]
+    private async Task MarkAllNotificationsReadAsync()
+    {
+        if (!IsAuthenticated)
+        {
+            return;
+        }
+
+        try
+        {
+            await _apiClient.MarkAllNotificationsReadAsync(CancellationToken.None);
+            foreach (var item in Notifications)
+            {
+                item.IsRead = true;
+            }
+
+            UnreadNotificationsCount = 0;
+            OnPropertyChanged(nameof(HasUnreadNotifications));
+        }
+        catch
+        {
+        }
+    }
+
+    [RelayCommand]
+    private async Task DownloadAndApplyUpdateAsync()
+    {
+        if (_availableUpdate is null || IsUpdatingLauncher)
+        {
+            return;
+        }
+
+        IsUpdatingLauncher = true;
+        LauncherUpdateProgress = 0;
+        LauncherUpdateMessage = "Baixando atualização do ON FIRE Launcher...";
+
+        try
+        {
+            var progress = new Progress<int>(percent =>
+            {
+                LauncherUpdateProgress = percent;
+                LauncherUpdateMessage = $"Baixando atualização ({percent}%)...";
+            });
+
+            await _updateService.DownloadUpdatesAsync(_availableUpdate, progress, CancellationToken.None);
+            LauncherUpdateMessage = "Reiniciando para aplicar atualização...";
+            _updateService.ApplyUpdatesAndRestart(_availableUpdate, []);
+        }
+        catch (Exception exception)
+        {
+            IsUpdatingLauncher = false;
+            LauncherUpdateMessage = $"Falha ao atualizar: {exception.Message}";
+        }
+    }
+
+    public async Task CheckForLauncherUpdatesAsync(CancellationToken cancellationToken)
+    {
+        if (!_updateService.IsInstalled)
+        {
+            return;
+        }
+
+        try
+        {
+            _availableUpdate = await _updateService.CheckForUpdatesAsync();
+            if (_availableUpdate is not null)
+            {
+                IsLauncherUpdateAvailable = true;
+                LauncherUpdateMessage =
+                    $"Nova versão ON FIRE v{_availableUpdate.TargetFullRelease.Version} disponível.";
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    public async Task HandleLaunchUriAsync(string launchUri, CancellationToken cancellationToken)
+    {
+        if (!LauncherProtocol.TryGetGameSlug(launchUri, out var slug))
+        {
+            return;
+        }
+
+        if (!IsAuthenticated)
+        {
+            _pendingLaunchUri = launchUri;
+            StatusMessage = $"Entre para iniciar '{slug}' pelo ON FIRE Launcher.";
+            return;
+        }
+
+        var match = Games.FirstOrDefault(game =>
+            string.Equals(game.Slug, slug, StringComparison.OrdinalIgnoreCase));
+        if (match is null)
+        {
+            await LoadLibraryAsync(cancellationToken);
+            match = Games.FirstOrDefault(game =>
+                string.Equals(game.Slug, slug, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (match is null)
+        {
+            ErrorMessage = $"O jogo '{slug}' não está disponível na sua biblioteca.";
+            return;
+        }
+
+        SelectGame(match);
+        await PlayPrimaryActionAsync(match);
+    }
+
+    private async Task LoadAuthenticatedStateAsync(CancellationToken cancellationToken)
+    {
+        var profileTask = _apiClient.GetProfileAsync(cancellationToken);
+        var libraryTask = LoadLibraryAsync(cancellationToken);
+        var storeTask = LoadStoreGamesAsync();
+        var notificationsTask = LoadNotificationsAsync(cancellationToken);
+        var socialTask = LoadSocialStateAsync(cancellationToken);
+        var achievementsTask = LoadPlatformAchievementsAsync();
+        var sessionsTask = LoadSessionsAsync();
+
+        var profile = await profileTask;
+        ApplyLoadedProfile(profile);
+
+        await Task.WhenAll(libraryTask, storeTask, notificationsTask, socialTask, achievementsTask, sessionsTask);
+
+        if (_apiClient.BaseAddress is not null)
+        {
+            try
+            {
+                await _chatRealtime.ConnectAsync(
+                    _apiClient.BaseAddress,
+                    () => _apiClient.AccessToken,
+                    cancellationToken);
+            }
+            catch
+            {
+                IsChatRealtimeConnected = false;
+            }
         }
     }
 
     private async Task LoadLibraryAsync(CancellationToken cancellationToken)
     {
-        if (session is null)
-        {
-            return;
-        }
+        var items = await _apiClient.GetLibraryAsync(cancellationToken);
+        var previousSlug = SelectedGame?.Slug;
 
-        var serverLibrary = await apiClient.GetLibraryAsync(session, cancellationToken);
-        foreach (var serverGame in serverLibrary.Where(game => game.IsOwned))
-        {
-            var libraryGame = PurchasedGames.FirstOrDefault(
-                game => string.Equals(game.Slug, serverGame.Slug, StringComparison.OrdinalIgnoreCase));
-            if (libraryGame is null)
-            {
-                libraryGame = new LibraryGameViewModel();
-                PurchasedGames.Add(libraryGame);
-            }
-
-            libraryGame.Title = serverGame.Title;
-            libraryGame.Slug = serverGame.Slug;
-            libraryGame.Description = serverGame.Description ?? string.Empty;
-            libraryGame.Genre = serverGame.Slug == ServerManagedGameSlug
-                ? "Ação / Corrida"
-                : "Jogo digital";
-            libraryGame.Status = "Licença confirmada pela API";
-            libraryGame.LastPlayed = "Nunca iniciado";
-            libraryGame.PlayTime = "0 horas";
-            libraryGame.InstalledVersion = "Build não configurado";
-            libraryGame.IsWindowsBuildAvailable = serverGame.WindowsBuildAvailable;
-            libraryGame.IsWebGlBuildAvailable = serverGame.WebGlBuildAvailable;
-            var installedExecutables = gameInstallationService.FindInstalledExecutables(serverGame.Slug);
-            libraryGame.ExecutableCandidates.Clear();
-            foreach (var executablePath in installedExecutables)
-            {
-                libraryGame.ExecutableCandidates.Add(executablePath);
-            }
-
-            libraryGame.IsInstalled = installedExecutables.Count > 0;
-            libraryGame.IsExecutableSelectionRequired = installedExecutables.Count > 1;
-            libraryGame.SelectedExecutablePath = installedExecutables.Count == 1
-                ? installedExecutables[0]
-                : null;
-            if (installedExecutables.Count > 0)
-            {
-                libraryGame.InstalledVersion = "Instalado localmente";
-            }
-        }
-
-        foreach (var storeGame in StoreGames)
-        {
-            storeGame.IsPurchased = PurchasedGames.Any(
-                game => string.Equals(game.Slug, storeGame.Slug, StringComparison.OrdinalIgnoreCase));
-        }
-
-        libraryByAccount[NormalizeAccountKey(session.Email)] = PurchasedGames;
-    }
-
-    [RelayCommand]
-    private async Task DownloadWindowsBuildAsync(CancellationToken cancellationToken)
-    {
-        if (session is null || SelectedGame is null)
-        {
-            return;
-        }
-
-        var previousStatus = SelectedGame.Status;
-        SelectedGame.Status = "Baixando build do Windows...";
-        ErrorMessage = string.Empty;
-        IsBusy = true;
-        try
-        {
-            var access = await apiClient.GetBuildAccessAsync(
-                session,
-                SelectedGame.Slug,
-                "windows",
-                cancellationToken);
-            if (!Uri.TryCreate(access.Url, UriKind.Absolute, out var buildUri)
-                || buildUri.Scheme != Uri.UriSchemeHttps
-                || !string.IsNullOrEmpty(buildUri.UserInfo))
-            {
-                throw new InvalidOperationException("The API returned an invalid build URL.");
-            }
-
-            var executablePaths = await gameInstallationService.DownloadAndInstallAsync(
-                buildUri,
-                SelectedGame.Slug,
-                cancellationToken);
-            SelectedGame.ExecutableCandidates.Clear();
-            foreach (var executablePath in executablePaths)
-            {
-                SelectedGame.ExecutableCandidates.Add(executablePath);
-            }
-
-            SelectedGame.IsInstalled = true;
-            SelectedGame.IsExecutableSelectionRequired = executablePaths.Count > 1;
-            SelectedGame.SelectedExecutablePath = executablePaths.Count == 1
-                ? executablePaths[0]
-                : null;
-            SelectedGame.InstalledVersion = "Instalado localmente";
-            SelectedGame.Status = "Pronto para jogar";
-            if (executablePaths.Count > 1)
-            {
-                ErrorMessage = "Instalação concluída. Selecione o executável principal antes de jogar.";
-            }
-        }
-        catch (PlatformApiException exception)
-        {
-            ErrorMessage = exception.Message;
-        }
-        catch (HttpRequestException exception) when (exception.StatusCode is { } statusCode)
-        {
-            ErrorMessage = statusCode switch
-            {
-                HttpStatusCode.NotFound =>
-                    "O arquivo do jogo não foi encontrado na CDN (HTTP 404). Confira o caminho do build configurado na API.",
-                HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized =>
-                    $"A CDN recusou o download (HTTP {(int)statusCode}). Confira a Token Authentication e o caminho do arquivo.",
-                _ => $"O servidor de arquivos respondeu HTTP {(int)statusCode}."
-            };
-        }
-        catch (HttpRequestException exception)
-        {
-            var cause = exception.InnerException?.GetType().Name;
-            ErrorMessage = string.IsNullOrWhiteSpace(cause)
-                ? "Falha de rede ao baixar o build. Verifique DNS, TLS e a conexão com a CDN."
-                : $"Falha de rede ao baixar o build ({cause}). Verifique DNS, TLS e a conexão com a CDN.";
-        }
-        catch (InvalidDataException exception)
-        {
-            ErrorMessage = exception.Message;
-        }
-        catch (IOException)
-        {
-            ErrorMessage = "Não foi possível gravar ou instalar o build neste dispositivo.";
-        }
-        catch (UnauthorizedAccessException)
-        {
-            ErrorMessage = "O launcher não tem permissão para instalar o build neste dispositivo.";
-        }
-        catch (InvalidOperationException)
-        {
-            ErrorMessage = "A API retornou um link de build inválido.";
-        }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            ErrorMessage = "O download do build expirou. Tente novamente.";
-        }
-        finally
-        {
-            if (SelectedGame is not null
-                && SelectedGame.Status == "Baixando build do Windows...")
-            {
-                SelectedGame.Status = SelectedGame.IsInstalled
-                    ? "Pronto para jogar"
-                    : previousStatus;
-            }
-
-            IsBusy = false;
-        }
-    }
-
-    private async Task ProcessPendingGameLaunchAsync(CancellationToken cancellationToken)
-    {
-        if (session is null || pendingGameSlug is null)
-        {
-            return;
-        }
-
-        var requestedSlug = pendingGameSlug;
-        pendingGameSlug = null;
-        var requestedGame = PurchasedGames.FirstOrDefault(
-            game => string.Equals(game.Slug, requestedSlug, StringComparison.OrdinalIgnoreCase));
-        if (requestedGame is null)
-        {
-            ErrorMessage = "Este jogo não está na sua biblioteca.";
-            return;
-        }
-
-        SelectedGame = requestedGame;
-        CurrentSection = "Library";
-        if (requestedGame.IsInstalled)
-        {
-            PlayInstalledBuild();
-            return;
-        }
-
-        if (!requestedGame.IsWindowsBuildAvailable)
-        {
-            ErrorMessage = "A build para Windows ainda não está publicada. Use o WebGL quando estiver disponível.";
-            return;
-        }
-
-        await DownloadWindowsBuildAsync(cancellationToken);
-    }
-
-    [RelayCommand]
-    private async Task PlayWebGlBuildAsync(CancellationToken cancellationToken)
-    {
-        await OpenGameBuildAsync("webgl", cancellationToken);
-    }
-
-    private async Task OpenGameBuildAsync(string platform, CancellationToken cancellationToken)
-    {
-        if (session is null || SelectedGame is null)
-        {
-            return;
-        }
-
-        ErrorMessage = string.Empty;
-        IsBusy = true;
-        try
-        {
-            var access = await apiClient.GetBuildAccessAsync(
-                session,
-                SelectedGame.Slug,
-                platform,
-                cancellationToken);
-            if (!Uri.TryCreate(access.Url, UriKind.Absolute, out var buildUri)
-                || buildUri.Scheme != Uri.UriSchemeHttps
-                || !string.IsNullOrEmpty(buildUri.UserInfo))
-            {
-                throw new InvalidOperationException("The API returned an invalid build URL.");
-            }
-
-            using var openedProcess = Process.Start(
-                new ProcessStartInfo(buildUri.AbsoluteUri) { UseShellExecute = true })
-                ?? throw new InvalidOperationException("The build URL could not be opened.");
-        }
-        catch (PlatformApiException exception)
-        {
-            ErrorMessage = exception.Message;
-        }
-        catch (HttpRequestException)
-        {
-            ErrorMessage = "Não foi possível solicitar acesso ao build.";
-        }
-        catch (Win32Exception)
-        {
-            ErrorMessage = "Não foi possível abrir o link seguro no navegador.";
-        }
-        catch (InvalidOperationException)
-        {
-            ErrorMessage = "Não foi possível abrir o link seguro no navegador.";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
-
-    [RelayCommand]
-    private void PlayInstalledBuild()
-    {
-        if (SelectedGame?.SelectedExecutablePath is not { } executablePath
-            || !SelectedGame.ExecutableCandidates.Contains(executablePath)
-            || !File.Exists(executablePath))
-        {
-            ErrorMessage = "Selecione um executável instalado válido antes de jogar.";
-            return;
-        }
-
-        ErrorMessage = string.Empty;
-        try
-        {
-            using var openedProcess = Process.Start(
-                new ProcessStartInfo(executablePath)
-                {
-                    UseShellExecute = true,
-                    WorkingDirectory = Path.GetDirectoryName(executablePath)!
-                })
-                ?? throw new InvalidOperationException("The game executable could not be started.");
-            SelectedGame.LastPlayed = $"Iniciado em {DateTime.Now:g}";
-        }
-        catch (Win32Exception)
-        {
-            ErrorMessage = "O Windows não conseguiu iniciar o jogo.";
-        }
-        catch (InvalidOperationException)
-        {
-            ErrorMessage = "Não foi possível iniciar o executável instalado.";
-        }
-    }
-
-    private static string NormalizeAccountKey(string email) =>
-        email.Trim().ToUpperInvariant();
-
-    private async Task LoadProfileAsync(CancellationToken cancellationToken)
-    {
-        if (session is null)
-        {
-            return;
-        }
-
-        try
-        {
-            var profile = await apiClient.GetProfileAsync(session, cancellationToken);
-            PlayerName = profile.PlayerName ?? session.Email;
-            ProfileIconId = profile.ProfileIconId;
-            AccountInitial = GetAccountInitial(profile.PlayerName ?? session.Email);
-        }
-        catch (PlatformApiException)
-        {
-            PlayerName = session.Email;
-        }
-    }
-
-    private static StoreGameViewModel CreateStoreTemplate(
-        string title,
-        string slug,
-        string genre,
-        string description,
-        string price,
-        string coverInitial,
-        bool isSandboxManaged,
-        params (string Name, string Description, string Price)[] items)
-    {
-        var game = new StoreGameViewModel
-        {
-            Title = title,
-            Slug = slug,
-            Genre = genre,
-            Description = description,
-            Price = price,
-            CoverInitial = coverInitial,
-            IsSandboxManaged = isSandboxManaged
-        };
-
+        Games.Clear();
         foreach (var item in items)
         {
-            game.Items.Add(new StoreItemViewModel
+            var gameVm = new LibraryGameViewModel
             {
-                Name = item.Name,
-                Description = item.Description,
-                Price = item.Price
-            });
+                Slug = item.Slug,
+                Title = item.Title,
+                Description = string.IsNullOrWhiteSpace(item.Description)
+                    ? "Jogo disponível na sua conta ON FIRE."
+                    : item.Description,
+                Genre = "ON FIRE",
+                StudioName = string.IsNullOrWhiteSpace(item.StudioName) ? "ON FIRE Studio" : item.StudioName,
+                StudioSlug = item.StudioSlug ?? string.Empty,
+                CoverInitial = string.IsNullOrWhiteSpace(item.Title) ? "O" : item.Title[..1].ToUpperInvariant(),
+                CoverAccentHex = GetGameAccentHex(item.Slug),
+                IsOwned = item.IsOwned,
+                IsFavorite = item.IsFavorite,
+                IsWindowsBuildAvailable = item.WindowsBuildAvailable,
+                IsWebGlBuildAvailable = item.WebGlBuildAvailable,
+                LastLaunchedPlatform = item.LastLaunchedPlatform,
+                InstalledVersion = string.IsNullOrWhiteSpace(item.LatestVersion) ? "1.0.0" : item.LatestVersion
+            };
+
+            var installed = _installationService.FindInstalledExecutables(item.Slug, InstallRootPath);
+            ApplyInstalledExecutables(gameVm, installed);
+
+            if (!gameVm.IsInstalled)
+            {
+                gameVm.Status = gameVm.IsWindowsBuildAvailable
+                    ? "Disponível para download"
+                    : gameVm.IsWebGlBuildAvailable
+                        ? "Disponível em WebGL"
+                        : "Na biblioteca";
+            }
+
+            Games.Add(gameVm);
         }
 
-        return game;
+        SelectedGame = Games.FirstOrDefault(item =>
+            string.Equals(item.Slug, previousSlug, StringComparison.OrdinalIgnoreCase))
+            ?? Games.FirstOrDefault();
+
+        ApplyLibraryFilters();
+        RebuildQuickLaunch();
     }
 
-    private static string GetAccountInitial(string email)
+    private async Task LoadNotificationsAsync(CancellationToken cancellationToken)
     {
-        return string.IsNullOrWhiteSpace(email)
-            ? "P"
-            : email.Trim()[0].ToString().ToUpperInvariant();
+        try
+        {
+            var feed = await _apiClient.GetNotificationsAsync(25, cancellationToken);
+            Notifications.Clear();
+            foreach (var item in feed.Items)
+            {
+                Notifications.Add(new NotificationItemViewModel
+                {
+                    Id = item.Id,
+                    Title = item.Title,
+                    Body = item.Body,
+                    TimestampLabel = item.CreatedAtUtc.ToLocalTime().ToString("dd/MM HH:mm"),
+                    IsRead = item.IsRead
+                });
+            }
+
+            UnreadNotificationsCount = feed.UnreadCount;
+            OnPropertyChanged(nameof(HasUnreadNotifications));
+        }
+        catch
+        {
+        }
     }
+
+    private async Task LoadPlatformAchievementsAsync()
+    {
+        if (!IsAuthenticated)
+        {
+            return;
+        }
+
+        try
+        {
+            var achievements = await _apiClient.GetPlatformAchievementsAsync(CancellationToken.None);
+            PlatformAchievements.Clear();
+            foreach (var item in achievements)
+            {
+                PlatformAchievements.Add(new PlatformAchievementViewModel
+                {
+                    Code = item.Code,
+                    Name = item.Name,
+                    Description = item.Description ?? string.Empty,
+                    Points = item.Points,
+                    ProgressCurrent = item.ProgressCurrent,
+                    TargetProgress = item.TargetProgress,
+                    IsCompleted = item.CompletedAtUtc.HasValue
+                });
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    private async Task LoadSocialStateAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var friendsTask = _apiClient.GetFriendsAsync(cancellationToken);
+            var incomingTask = _apiClient.GetIncomingFriendRequestsAsync(cancellationToken);
+            var outgoingTask = _apiClient.GetOutgoingFriendRequestsAsync(cancellationToken);
+            var blockedTask = _apiClient.GetBlockedPlayersAsync(cancellationToken);
+            var conversationsTask = _apiClient.GetChatConversationsAsync(cancellationToken);
+
+            await Task.WhenAll(friendsTask, incomingTask, outgoingTask, blockedTask, conversationsTask);
+
+            var convByFriend = conversationsTask.Result.ToDictionary(c => c.FriendUserId);
+            var selectedFriendId = SelectedChatFriend?.UserId;
+
+            Friends.Clear();
+            foreach (var friend in friendsTask.Result.OrderByDescending(f => f.IsOnline).ThenBy(f => f.PlayerName))
+            {
+                convByFriend.TryGetValue(friend.UserId, out var summary);
+                var friendVm = new SocialFriendViewModel
+                {
+                    UserId = friend.UserId,
+                    PlayerName = friend.PlayerName,
+                    ProfileIconId = friend.ProfileIconId,
+                    IsOnline = friend.IsOnline,
+                    UnreadCount = summary?.UnreadCount ?? friend.UnreadCount,
+                    LastMessagePreview = summary?.LastMessageContent ?? string.Empty
+                };
+                Friends.Add(friendVm);
+            }
+
+            if (selectedFriendId.HasValue)
+            {
+                SelectedChatFriend = Friends.FirstOrDefault(f => f.UserId == selectedFriendId.Value);
+            }
+
+            IncomingFriendRequests.Clear();
+            foreach (var req in incomingTask.Result)
+            {
+                IncomingFriendRequests.Add(new SocialRequestViewModel
+                {
+                    RequestId = req.RequestId,
+                    UserId = req.UserId,
+                    PlayerName = req.PlayerName,
+                    ProfileIconId = req.ProfileIconId,
+                    CreatedAtLabel = req.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy"),
+                    IsIncoming = true
+                });
+            }
+
+            OutgoingFriendRequests.Clear();
+            foreach (var req in outgoingTask.Result)
+            {
+                OutgoingFriendRequests.Add(new SocialRequestViewModel
+                {
+                    RequestId = req.RequestId,
+                    UserId = req.UserId,
+                    PlayerName = req.PlayerName,
+                    ProfileIconId = req.ProfileIconId,
+                    CreatedAtLabel = req.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy"),
+                    IsIncoming = false
+                });
+            }
+
+            BlockedPlayers.Clear();
+            foreach (var blocked in blockedTask.Result)
+            {
+                BlockedPlayers.Add(new SocialBlockedViewModel
+                {
+                    UserId = blocked.UserId,
+                    PlayerName = blocked.PlayerName,
+                    BlockedAtLabel = blocked.BlockedAtUtc.ToLocalTime().ToString("dd/MM/yyyy")
+                });
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    private void HandleRealtimeMessageReceived(ChatMessageResponse message)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            var activeFriend = SelectedChatFriend;
+            if (activeFriend is null)
+            {
+                return;
+            }
+
+            var isForActiveConversation =
+                (message.SenderUserId == activeFriend.UserId && message.RecipientUserId == _currentUserId)
+                || (message.SenderUserId == _currentUserId && message.RecipientUserId == activeFriend.UserId);
+
+            if (isForActiveConversation && !ChatMessages.Any(m => m.MessageId == message.MessageId))
+            {
+                ChatMessages.Add(MapChatMessage(message, activeFriend.PlayerName));
+                activeFriend.LastMessagePreview = message.Content;
+            }
+        });
+    }
+
+    private void HandleRealtimeUnreadNotification(ChatMessageResponse message)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            var friend = Friends.FirstOrDefault(f => f.UserId == message.SenderUserId);
+            if (friend is not null)
+            {
+                friend.LastMessagePreview = message.Content;
+                if (SelectedChatFriend?.UserId != friend.UserId)
+                {
+                    friend.UnreadCount += 1;
+                }
+            }
+        });
+    }
+
+    private SocialChatMessageViewModel MapChatMessage(ChatMessageResponse message, string friendName)
+    {
+        var fromMe = message.SenderUserId == _currentUserId;
+        return new SocialChatMessageViewModel
+        {
+            MessageId = message.MessageId,
+            SenderName = fromMe ? "Você" : friendName,
+            Content = message.Content,
+            TimestampLabel = message.CreatedAtUtc.ToLocalTime().ToString("HH:mm"),
+            IsFromMe = fromMe
+        };
+    }
+
+    private void ApplyLoadedProfile(PlayerProfileResponse profile)
+    {
+        _currentUserId = profile.UserId;
+        _loadedProfileName = profile.PlayerName ?? string.Empty;
+        _loadedProfileIconId = profile.ProfileIconId is >= 1 and <= 16 ? profile.ProfileIconId : 1;
+        _loadedProfileBio = profile.Bio ?? string.Empty;
+        _loadedBannerThemeId = profile.BannerThemeId is >= 1 and <= 12 ? profile.BannerThemeId : 1;
+        _loadedProfileVisibility = profile.ProfileVisibility;
+        _loadedLibraryVisibility = profile.LibraryVisibility;
+        _loadedInventoryVisibility = profile.InventoryVisibility;
+        _loadedFriendRequestPolicy = profile.FriendRequestPolicy;
+        _loadedPreferredLanguage = profile.PreferredLanguage;
+
+        ProfileName = _loadedProfileName;
+        ProfileIconId = _loadedProfileIconId;
+        ProfileBio = _loadedProfileBio;
+        BannerThemeId = _loadedBannerThemeId;
+        PlatformLevel = profile.PlatformLevel;
+        PlatformExperience = profile.PlatformExperience;
+        ProfileVisibility = _loadedProfileVisibility;
+        LibraryVisibility = _loadedLibraryVisibility;
+        InventoryVisibility = _loadedInventoryVisibility;
+        FriendRequestPolicy = _loadedFriendRequestPolicy;
+        PreferredLanguage = _loadedPreferredLanguage;
+
+        OnPropertyChanged(nameof(GreetingTitle));
+        OnPropertyChanged(nameof(GreetingInitial));
+        OnPropertyChanged(nameof(LevelBadgeText));
+    }
+
+    private void RefreshInstalledStatesForAllGames()
+    {
+        foreach (var game in Games)
+        {
+            var discovered = _installationService.FindInstalledExecutables(game.Slug, InstallRootPath);
+            ApplyInstalledExecutables(game, discovered);
+        }
+
+        ApplyLibraryFilters();
+        RebuildQuickLaunch();
+    }
+
+    private static void ApplyInstalledExecutables(LibraryGameViewModel game, IReadOnlyList<string> executables)
+    {
+        game.ExecutableCandidates.Clear();
+        foreach (var executable in executables)
+        {
+            game.ExecutableCandidates.Add(executable);
+        }
+
+        game.IsInstalled = executables.Count > 0;
+        if (executables.Count == 1)
+        {
+            game.SelectedExecutablePath = executables[0];
+            game.IsExecutableSelectionRequired = false;
+            game.Status = "Pronto para jogar";
+        }
+        else if (executables.Count > 1)
+        {
+            game.SelectedExecutablePath = null;
+            game.IsExecutableSelectionRequired = true;
+            game.Status = "Selecione o executável";
+        }
+        else
+        {
+            game.SelectedExecutablePath = null;
+            game.IsExecutableSelectionRequired = false;
+        }
+    }
+
+    private void ApplyLibraryFilters()
+    {
+        FilteredGames.Clear();
+        foreach (var game in Games.Where(item => item.MatchesFilter(SelectedLibraryTab, LibrarySearchQuery)))
+        {
+            FilteredGames.Add(game);
+        }
+
+        OnPropertyChanged(nameof(HasFilteredGames));
+        OnPropertyChanged(nameof(HasNoFilteredGames));
+    }
+
+    private void RebuildQuickLaunch()
+    {
+        QuickLaunchGames.Clear();
+        foreach (var game in Games.OrderByDescending(g => g.IsInstalled).ThenByDescending(g => g.IsFavorite).Take(3))
+        {
+            QuickLaunchGames.Add(game);
+        }
+
+        OnPropertyChanged(nameof(HasQuickLaunchGames));
+    }
+
+    private static StoreGameViewModel MapStoreGameCard(StoreGameCardResponse card)
+    {
+        var priceText = FormatCurrencyPrice(card.PriceCents, card.DiscountPercent, out var origPrice, out var discountLabel);
+        return new StoreGameViewModel
+        {
+            Slug = card.Slug,
+            Title = card.Title,
+            Tagline = card.Tagline ?? string.Empty,
+            Genre = card.Category,
+            Description = card.Tagline ?? "Experiência multiplataforma disponível na ON FIRE.",
+            Price = priceText,
+            OriginalPrice = origPrice,
+            Discount = discountLabel,
+            CoverInitial = string.IsNullOrWhiteSpace(card.Title) ? "O" : card.Title[..1].ToUpperInvariant(),
+            AccentHex = GetGameAccentHex(card.Slug),
+            StudioName = card.Studio?.Name ?? "ON FIRE Studio",
+            StudioSlug = card.Studio?.Slug ?? string.Empty,
+            IsStudioVerified = card.Studio?.IsVerified ?? false,
+            SupportsWebGl = card.SupportsWebGl,
+            SupportsWindows = card.SupportsWindows,
+            SupportsMobile = card.SupportsMobile,
+            IsFeatured = card.IsFeatured,
+            IsPurchased = card.IsOwned,
+            IsWishlisted = card.IsWishlisted
+        };
+    }
+
+    private static StoreGameViewModel MapStoreGameDetail(StoreGameDetailResponse detail, StoreGameViewModel fallback)
+    {
+        var priceText = FormatCurrencyPrice(detail.PriceCents, detail.DiscountPercent, out var origPrice, out var discountLabel);
+        return new StoreGameViewModel
+        {
+            Slug = detail.Slug,
+            Title = detail.Title,
+            Tagline = detail.Tagline ?? fallback.Tagline,
+            Genre = detail.Category,
+            Description = detail.Description ?? fallback.Description,
+            Price = priceText,
+            OriginalPrice = origPrice,
+            Discount = discountLabel,
+            CoverInitial = fallback.CoverInitial,
+            AccentHex = fallback.AccentHex,
+            StudioName = detail.Studio?.Name ?? fallback.StudioName,
+            StudioSlug = detail.Studio?.Slug ?? fallback.StudioSlug,
+            IsStudioVerified = detail.Studio?.IsVerified ?? fallback.IsStudioVerified,
+            SupportsWebGl = detail.SupportsWebGl,
+            SupportsWindows = detail.SupportsWindows,
+            SupportsMobile = detail.SupportsMobile,
+            IsPurchased = detail.IsOwned,
+            IsWishlisted = detail.IsWishlisted,
+            LatestVersion = string.IsNullOrWhiteSpace(detail.LatestVersion) ? "1.0.0" : detail.LatestVersion,
+            MinRequirementsSummary = ParseRequirementsSummary(detail.MinRequirementsJson, "Windows 10/11 64-bit · 8 GB RAM · DirectX 11"),
+            RecRequirementsSummary = ParseRequirementsSummary(detail.RecRequirementsJson, "Windows 11 64-bit · 16 GB RAM · SSD 10 GB")
+        };
+    }
+
+    private static string ParseRequirementsSummary(string? json, string fallback)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return fallback;
+        }
+
+        try
+        {
+            var spec = JsonSerializer.Deserialize<GameRequirementSpec>(json, RequirementJsonOptions);
+            if (spec is null)
+            {
+                return fallback;
+            }
+
+            var parts = new[] { spec.Os, spec.Cpu, spec.Ram, spec.Gpu, spec.Storage }
+                .Where(item => !string.IsNullOrWhiteSpace(item))
+                .ToArray();
+
+            return parts.Length > 0 ? string.Join(" · ", parts) : fallback;
+        }
+        catch
+        {
+            return fallback;
+        }
+    }
+
+    private static string FormatCurrencyPrice(int priceCents, int discountPercent, out string originalPrice, out string discountLabel)
+    {
+        originalPrice = string.Empty;
+        discountLabel = string.Empty;
+
+        if (priceCents <= 0)
+        {
+            return "Gratuito";
+        }
+
+        var full = priceCents / 100m;
+        if (discountPercent > 0)
+        {
+            var finalValue = full * (100 - Math.Clamp(discountPercent, 1, 95)) / 100m;
+            originalPrice = $"R$ {full:0.00}".Replace('.', ',');
+            discountLabel = $"-{discountPercent}%";
+            return $"R$ {finalValue:0.00}".Replace('.', ',');
+        }
+
+        return $"R$ {full:0.00}".Replace('.', ',');
+    }
+
+    private void SeedStorePlaceholders()
+    {
+        StoreGames.Clear();
+        StoreGames.Add(new StoreGameViewModel
+        {
+            Slug = "dash-and-crash",
+            Title = "Dash & Crash",
+            Tagline = "Corrida arcade de alta octanagem com partidas no navegador e Desktop.",
+            Genre = "Corrida · Ação",
+            Description = "Acelere em circuitos competitivos com física arcade precisa e ranqueamento global.",
+            Price = "Gratuito",
+            CoverInitial = "D",
+            AccentHex = "#F97316",
+            StudioName = "ON FIRE Studio",
+            StudioSlug = "on-fire-studio",
+            IsStudioVerified = true,
+            SupportsWebGl = true,
+            SupportsWindows = true,
+            SupportsMobile = true,
+            IsFeatured = true
+        });
+        StoreGames.Add(new StoreGameViewModel
+        {
+            Slug = "ember-protocol",
+            Title = "Ember Protocol",
+            Tagline = "Ação tática cooperativa com suporte completo Windows & WebGL.",
+            Genre = "Ação · Tático",
+            Description = "Monte sua equipe dentro do jogo e avance pelas zonas industriais.",
+            Price = "R$ 39,90",
+            OriginalPrice = "R$ 49,90",
+            Discount = "-20%",
+            CoverInitial = "E",
+            AccentHex = "#38BDF8",
+            StudioName = "Ignition Labs",
+            StudioSlug = "ignition-labs",
+            IsStudioVerified = true,
+            SupportsWebGl = true,
+            SupportsWindows = true
+        });
+
+        StoreItems.Clear();
+        StoreItems.Add(new StoreItemViewModel
+        {
+            Name = "Turbo Reactor Neon",
+            GameName = "Dash & Crash",
+            Rarity = "Épico",
+            Price = "R$ 18,90",
+            TrendLabel = "+12,4%"
+        });
+        StoreItems.Add(new StoreItemViewModel
+        {
+            Name = "Pintura Solar Ignition",
+            GameName = "Dash & Crash",
+            Rarity = "Lendário",
+            Price = "R$ 44,50",
+            TrendLabel = "+6,8%"
+        });
+        StoreItems.Add(new StoreItemViewModel
+        {
+            Name = "Capacete Cobalt Mk.II",
+            GameName = "Ember Protocol",
+            Rarity = "Raro",
+            Price = "R$ 11,90",
+            TrendLabel = "+2,1%"
+        });
+    }
+
+    private static string FormatSizePair(double downloadedMb, double totalMb)
+    {
+        if (totalMb >= 1024)
+        {
+            return $"{downloadedMb / 1024.0:0.0} GB / {totalMb / 1024.0:0.0} GB";
+        }
+
+        return $"{downloadedMb:0} MB / {totalMb:0} MB";
+    }
+
+    private static string FormatSingleSize(double mb) =>
+        mb >= 1024 ? $"{mb / 1024.0:0.0} GB" : $"{mb:0} MB";
+
+    private static string FormatEta(TimeSpan eta)
+    {
+        if (eta.TotalHours >= 1)
+        {
+            return $"~{Math.Ceiling(eta.TotalHours):0} h restantes";
+        }
+
+        if (eta.TotalMinutes >= 1)
+        {
+            return $"~{Math.Ceiling(eta.TotalMinutes):0} min restantes";
+        }
+
+        return $"~{Math.Max(1, Math.Ceiling(eta.TotalSeconds)):0} s restantes";
+    }
+
+    private static string GetGameAccentHex(string slug)
+    {
+        var palette = new[] { "#F97316", "#38BDF8", "#FBBF24", "#22C55E", "#A855F7" };
+        var hash = Math.Abs(StringComparer.OrdinalIgnoreCase.GetHashCode(slug));
+        return palette[hash % palette.Length];
+    }
+
+    private static string GetAvatarAccentHex(int iconId) => iconId switch
+    {
+        2 => "#38BDF8",
+        3 => "#22C55E",
+        4 => "#FBBF24",
+        5 => "#A855F7",
+        6 => "#EC4899",
+        7 => "#14B8A6",
+        8 => "#EF4444",
+        _ => "#F97316"
+    };
+
+    private static string GetBannerAccentHex(int bannerId) => bannerId switch
+    {
+        2 => "#1E3A5F",
+        3 => "#2C1810",
+        4 => "#1B2E28",
+        _ => "#162033"
+    };
+
+    private static string MapFriendlyError(Exception exception, string fallback) =>
+        exception switch
+        {
+            PlatformApiException apiException => apiException.Message,
+            HttpRequestException => "Sem conexão com o servidor ON FIRE. Verifique sua internet e tente novamente.",
+            _ when string.IsNullOrWhiteSpace(exception.Message) => fallback,
+            _ => exception.Message
+        };
+
+    private static void OpenExternalHttpsUrl(Uri uri)
+    {
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = uri.AbsoluteUri,
+            UseShellExecute = true
+        });
+    }
+
+    partial void OnActiveSectionChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsStoreSection));
+        OnPropertyChanged(nameof(IsLibrarySection));
+        OnPropertyChanged(nameof(IsDownloadsSection));
+        OnPropertyChanged(nameof(IsCommunitySection));
+        OnPropertyChanged(nameof(IsWalletSection));
+        OnPropertyChanged(nameof(IsProfileSettingsSection));
+    }
+
+    partial void OnSelectedLibraryTabChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsLibraryTabAll));
+        OnPropertyChanged(nameof(IsLibraryTabInstalled));
+        OnPropertyChanged(nameof(IsLibraryTabDownloads));
+        OnPropertyChanged(nameof(IsLibraryTabFavorites));
+    }
+
+    partial void OnLibrarySearchQueryChanged(string value) => ApplyLibraryFilters();
+
+    partial void OnActiveSocialTabChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsSocialTabFriends));
+        OnPropertyChanged(nameof(IsSocialTabSearch));
+        OnPropertyChanged(nameof(IsSocialTabRequests));
+        OnPropertyChanged(nameof(IsSocialTabBlocked));
+    }
+
+    partial void OnSelectedSettingsSubTabChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsSettingsTabProfile));
+        OnPropertyChanged(nameof(IsSettingsTabSecurity));
+        OnPropertyChanged(nameof(IsSettingsTabDesktop));
+        OnPropertyChanged(nameof(IsSettingsTabAchievements));
+    }
+
+    partial void OnSelectedGameChanged(LibraryGameViewModel? value) => OnPropertyChanged(nameof(HasSelectedGame));
+    partial void OnChatDraftTextChanged(string value) => OnPropertyChanged(nameof(ChatCharacterCounter));
+    partial void OnErrorMessageChanged(string value) => OnPropertyChanged(nameof(HasError));
+    partial void OnStatusMessageChanged(string value) => OnPropertyChanged(nameof(HasStatus));
+    partial void OnProfileErrorMessageChanged(string value) => OnPropertyChanged(nameof(HasProfileError));
+    partial void OnProfileStatusMessageChanged(string value) => OnPropertyChanged(nameof(HasProfileStatus));
+    partial void OnSecurityErrorMessageChanged(string value) => OnPropertyChanged(nameof(HasSecurityError));
+    partial void OnSecurityStatusMessageChanged(string value) => OnPropertyChanged(nameof(HasSecurityStatus));
+    partial void OnProfileIconIdChanged(int value)
+    {
+        OnPropertyChanged(nameof(SelectedProfileAvatarHex));
+        OnPropertyChanged(nameof(IsIcon1Selected));
+        OnPropertyChanged(nameof(IsIcon2Selected));
+        OnPropertyChanged(nameof(IsIcon3Selected));
+        OnPropertyChanged(nameof(IsIcon4Selected));
+        OnPropertyChanged(nameof(IsIcon5Selected));
+        OnPropertyChanged(nameof(IsIcon6Selected));
+        OnPropertyChanged(nameof(IsIcon7Selected));
+        OnPropertyChanged(nameof(IsIcon8Selected));
+    }
+
+    partial void OnBannerThemeIdChanged(int value) => OnPropertyChanged(nameof(SelectedBannerColorHex));
 }

@@ -1,6 +1,17 @@
+using System.Diagnostics;
 using System.IO.Compression;
 
 namespace Plataforma.Launcher.Services;
+
+/// <summary>
+/// User-friendly download progress state without internal technical jargon.
+/// </summary>
+public sealed record GameDownloadProgress(
+    double Percent,
+    long BytesDownloaded,
+    long? TotalBytes,
+    TimeSpan? EstimatedRemaining,
+    string PhaseText);
 
 /// <summary>
 /// Downloads and safely installs Windows game archives for the current user.
@@ -11,22 +22,25 @@ public sealed class GameInstallationService(HttpClient httpClient)
         ?? throw new ArgumentNullException(nameof(httpClient));
 
     /// <summary>
-    /// Downloads a ZIP archive, extracts it to the user's game directory, and returns launchable executables.
+    /// Downloads a ZIP archive, reports smooth user-facing progress, extracts it to the user's game directory,
+    /// and returns launchable executables.
     /// </summary>
     public async Task<IReadOnlyList<string>> DownloadAndInstallAsync(
         Uri archiveUri,
         string gameSlug,
+        string? installRootDirectory,
+        IProgress<GameDownloadProgress>? progress,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(archiveUri);
         if (archiveUri.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(archiveUri.UserInfo))
         {
             throw new ArgumentException(
-                "The build URL must use HTTPS and cannot contain user information.",
+                "A URL de download do jogo precisa ser HTTPS segura.",
                 nameof(archiveUri));
         }
 
-        var gameRoot = GetGameRoot(gameSlug);
+        var gameRoot = GetGameRoot(gameSlug, installRootDirectory);
         Directory.CreateDirectory(gameRoot);
 
         var workingDirectory = Path.Combine(gameRoot, $".install-{Guid.NewGuid():N}");
@@ -34,6 +48,8 @@ public sealed class GameInstallationService(HttpClient httpClient)
 
         try
         {
+            progress?.Report(new GameDownloadProgress(0, 0, null, null, "Preparando download..."));
+
             var archivePath = Path.Combine(workingDirectory, "build.zip");
             using (var response = await _httpClient.GetAsync(
                        archiveUri,
@@ -45,10 +61,12 @@ public sealed class GameInstallationService(HttpClient httpClient)
                     || finalUri.Scheme != Uri.UriSchemeHttps
                     || !string.IsNullOrEmpty(finalUri.UserInfo))
                 {
-                    throw new HttpRequestException("The build download redirected to an invalid URL.");
+                    throw new HttpRequestException("O download do jogo foi redirecionado para um endereço inválido.");
                 }
 
                 response.EnsureSuccessStatusCode();
+
+                var totalBytes = response.Content.Headers.ContentLength;
                 await using var archiveStream = new FileStream(
                     archivePath,
                     FileMode.CreateNew,
@@ -57,12 +75,57 @@ public sealed class GameInstallationService(HttpClient httpClient)
                     bufferSize: 81920,
                     useAsync: true);
                 await using var contentStream = await response.Content.ReadAsStreamAsync(cancellationToken);
-                await contentStream.CopyToAsync(archiveStream, cancellationToken);
+
+                var buffer = new byte[81920];
+                long totalRead = 0;
+                var stopwatch = Stopwatch.StartNew();
+                var lastReportMs = -200L;
+
+                while (true)
+                {
+                    var bytesRead = await contentStream.ReadAsync(buffer, cancellationToken);
+                    if (bytesRead <= 0)
+                    {
+                        break;
+                    }
+
+                    await archiveStream.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
+                    totalRead += bytesRead;
+
+                    var elapsedMs = stopwatch.ElapsedMilliseconds;
+                    if (elapsedMs - lastReportMs >= 150 || (totalBytes.HasValue && totalRead >= totalBytes.Value))
+                    {
+                        lastReportMs = elapsedMs;
+                        var percent = totalBytes is > 0
+                            ? Math.Clamp((double)totalRead / totalBytes.Value * 92.0, 1.0, 92.0)
+                            : 45.0;
+
+                        TimeSpan? eta = null;
+                        if (totalBytes is > 0 && elapsedMs > 500 && totalRead > 0)
+                        {
+                            var bytesPerSecond = totalRead / (elapsedMs / 1000.0);
+                            if (bytesPerSecond > 1024)
+                            {
+                                var remainingBytes = Math.Max(0, totalBytes.Value - totalRead);
+                                eta = TimeSpan.FromSeconds(remainingBytes / bytesPerSecond);
+                            }
+                        }
+
+                        progress?.Report(new GameDownloadProgress(
+                            percent,
+                            totalRead,
+                            totalBytes,
+                            eta,
+                            "Baixando arquivos do jogo..."));
+                    }
+                }
             }
+
+            progress?.Report(new GameDownloadProgress(94, 0, null, TimeSpan.FromSeconds(4), "Instalando na sua pasta..."));
 
             var extractedDirectory = Path.Combine(workingDirectory, "extracted");
             Directory.CreateDirectory(extractedDirectory);
-            ZipFile.ExtractToDirectory(archivePath, extractedDirectory);
+            await Task.Run(() => ZipFile.ExtractToDirectory(archivePath, extractedDirectory), cancellationToken);
 
             var executablePaths = Directory
                 .EnumerateFiles(extractedDirectory, "*.exe", SearchOption.AllDirectories)
@@ -73,7 +136,7 @@ public sealed class GameInstallationService(HttpClient httpClient)
 
             if (executablePaths.Length == 0)
             {
-                throw new InvalidDataException("The downloaded archive contains no game executable.");
+                throw new InvalidDataException("O pacote baixado não possui um executável principal do jogo.");
             }
 
             var installDirectory = Path.Combine(gameRoot, "current");
@@ -103,6 +166,8 @@ public sealed class GameInstallationService(HttpClient httpClient)
                 Directory.Delete(backupDirectory, recursive: true);
             }
 
+            progress?.Report(new GameDownloadProgress(100, 0, null, TimeSpan.Zero, "Pronto para jogar"));
+
             return executablePaths
                 .Select(relativePath => Path.Combine(installDirectory, relativePath))
                 .ToArray();
@@ -111,30 +176,72 @@ public sealed class GameInstallationService(HttpClient httpClient)
         {
             if (Directory.Exists(workingDirectory))
             {
-                Directory.Delete(workingDirectory, recursive: true);
+                try
+                {
+                    Directory.Delete(workingDirectory, recursive: true);
+                }
+                catch (IOException)
+                {
+                }
             }
         }
     }
 
     /// <summary>
-    /// Finds installed game executables for the specified game.
+    /// Finds installed game executables for the specified game across current and legacy folders.
     /// </summary>
-    public IReadOnlyList<string> FindInstalledExecutables(string gameSlug)
+    public IReadOnlyList<string> FindInstalledExecutables(string gameSlug, string? installRootDirectory = null)
     {
-        var installDirectory = Path.Combine(GetGameRoot(gameSlug), "current");
-        if (!Directory.Exists(installDirectory))
+        var candidates = new List<string>
         {
-            return [];
+            Path.Combine(GetGameRoot(gameSlug, installRootDirectory), "current"),
+            Path.Combine(GetLegacyGameRoot(gameSlug), "current")
+        };
+
+        foreach (var installDirectory in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!Directory.Exists(installDirectory))
+            {
+                continue;
+            }
+
+            var found = Directory
+                .EnumerateFiles(installDirectory, "*.exe", SearchOption.AllDirectories)
+                .Where(path => !IsHelperExecutable(Path.GetFileName(path)))
+                .Order(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
+            if (found.Length > 0)
+            {
+                return found;
+            }
         }
 
-        return Directory
-            .EnumerateFiles(installDirectory, "*.exe", SearchOption.AllDirectories)
-            .Where(path => !IsHelperExecutable(Path.GetFileName(path)))
-            .Order(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+        return [];
     }
 
-    private static string GetGameRoot(string gameSlug)
+    private static string GetGameRoot(string gameSlug, string? installRootDirectory)
+    {
+        ValidateSlug(gameSlug);
+
+        var root = string.IsNullOrWhiteSpace(installRootDirectory)
+            ? LauncherSettingsStore.DefaultInstallRootPath
+            : installRootDirectory.Trim();
+
+        return Path.Combine(root, gameSlug);
+    }
+
+    private static string GetLegacyGameRoot(string gameSlug)
+    {
+        ValidateSlug(gameSlug);
+        return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Playlab",
+            "Games",
+            gameSlug);
+    }
+
+    private static void ValidateSlug(string gameSlug)
     {
         if (string.IsNullOrWhiteSpace(gameSlug)
             || gameSlug.Split('-').Any(segment =>
@@ -142,15 +249,9 @@ public sealed class GameInstallationService(HttpClient httpClient)
                     !char.IsAsciiLetterOrDigit(character))))
         {
             throw new ArgumentException(
-                "The game slug is not a valid installation directory name.",
+                "O identificador do jogo não é um diretório de instalação válido.",
                 nameof(gameSlug));
         }
-
-        return Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Playlab",
-            "Games",
-            gameSlug);
     }
 
     private static bool IsHelperExecutable(string fileName) =>

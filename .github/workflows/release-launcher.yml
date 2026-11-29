@@ -97,7 +97,7 @@ jobs:
         run: |
           vpk pack \
             --packId Playlab.Launcher \
-            --packTitle "Playlab Launcher" \
+            --packTitle "ON FIRE Launcher" \
             --packVersion "$RELEASE_VERSION" \
             --packDir "$RUNNER_TEMP/launcher-publish" \
             --mainExe "$APP_EXECUTABLE" \

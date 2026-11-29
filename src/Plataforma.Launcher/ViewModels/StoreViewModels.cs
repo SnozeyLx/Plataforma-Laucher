@@ -1,61 +1,165 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Plataforma.Launcher.ViewModels;
 
-public partial class StoreItemViewModel : ViewModelBase
+public partial class StoreItemViewModel : ObservableObject
 {
     [ObservableProperty]
-    public partial string Name { get; set; } = string.Empty;
+    private string name = string.Empty;
 
     [ObservableProperty]
-    public partial string Description { get; set; } = string.Empty;
+    private string gameName = string.Empty;
 
     [ObservableProperty]
-    public partial string Price { get; set; } = "R$ 0,00";
+    private string rarity = string.Empty;
+
+    [ObservableProperty]
+    private string price = string.Empty;
+
+    [ObservableProperty]
+    private string trendLabel = "+4,2%";
+
+    [ObservableProperty]
+    private bool isPhaseTwoLocked = true;
 }
 
-public partial class StoreGameViewModel : ViewModelBase
+public partial class StoreGameViewModel : ObservableObject
 {
     [ObservableProperty]
-    public partial string Title { get; set; } = string.Empty;
+    private string title = string.Empty;
 
     [ObservableProperty]
-    public partial string Slug { get; set; } = string.Empty;
+    private string slug = string.Empty;
 
     [ObservableProperty]
-    public partial string Genre { get; set; } = string.Empty;
+    private string tagline = string.Empty;
 
     [ObservableProperty]
-    public partial string Description { get; set; } = string.Empty;
+    private string genre = string.Empty;
 
     [ObservableProperty]
-    public partial string Price { get; set; } = "R$ 0,00";
+    private string description = string.Empty;
 
     [ObservableProperty]
-    public partial string Discount { get; set; } = string.Empty;
+    private string price = "Gratuito";
 
     [ObservableProperty]
-    public partial string CoverInitial { get; set; } = "G";
+    private string originalPrice = string.Empty;
 
     [ObservableProperty]
-    public partial bool IsPurchased { get; set; }
+    private string discount = string.Empty;
 
     [ObservableProperty]
-    public partial bool IsSandboxManaged { get; set; }
+    private string coverInitial = "O";
 
-    public bool CanPurchase => !IsPurchased && !IsSandboxManaged;
+    [ObservableProperty]
+    private string accentHex = "#F97316";
+
+    [ObservableProperty]
+    private string studioName = "ON FIRE Studio";
+
+    [ObservableProperty]
+    private string studioSlug = string.Empty;
+
+    [ObservableProperty]
+    private bool isStudioVerified;
+
+    [ObservableProperty]
+    private bool supportsWebGl;
+
+    [ObservableProperty]
+    private bool supportsWindows;
+
+    [ObservableProperty]
+    private bool supportsMobile;
+
+    [ObservableProperty]
+    private bool isFeatured;
+
+    [ObservableProperty]
+    private bool isPurchased;
+
+    [ObservableProperty]
+    private bool isWishlisted;
+
+    [ObservableProperty]
+    private bool isSandboxManaged;
+
+    [ObservableProperty]
+    private string latestVersion = "1.0.0";
+
+    [ObservableProperty]
+    private string minRequirementsSummary = "Windows 10/11 64-bit · 8 GB RAM · DirectX 11";
+
+    [ObservableProperty]
+    private string recRequirementsSummary = "Windows 11 64-bit · 16 GB RAM · SSD 10 GB";
+
+    public bool CanPurchase => !IsPurchased;
+
+    public bool CanAcquireFree =>
+        !IsPurchased && string.Equals(Price, "Gratuito", StringComparison.OrdinalIgnoreCase);
+
+    public bool HasDiscount => !string.IsNullOrWhiteSpace(Discount);
+
+    public bool HasStudioSlug => !string.IsNullOrWhiteSpace(StudioSlug);
+
+    public string WishlistButtonText => IsWishlisted ? "♥ Na Lista de Desejos" : "♡ Lista de Desejos";
+
+    public string WebGlAccessText => !SupportsWebGl
+        ? "Somente Desktop"
+        : IsPurchased
+            ? "▶ WebGL Liberado"
+            : "🔒 WebGL (Requer jogo)";
 
     partial void OnIsPurchasedChanged(bool value)
     {
         OnPropertyChanged(nameof(CanPurchase));
+        OnPropertyChanged(nameof(CanAcquireFree));
+        OnPropertyChanged(nameof(WebGlAccessText));
     }
 
-    partial void OnIsSandboxManagedChanged(bool value)
-    {
-        OnPropertyChanged(nameof(CanPurchase));
-    }
+    partial void OnPriceChanged(string value) => OnPropertyChanged(nameof(CanAcquireFree));
 
-    public ObservableStoreItems Items { get; } = new();
+    partial void OnIsWishlistedChanged(bool value) => OnPropertyChanged(nameof(WishlistButtonText));
+
+    partial void OnSupportsWebGlChanged(bool value) => OnPropertyChanged(nameof(WebGlAccessText));
+
+    partial void OnDiscountChanged(string value) => OnPropertyChanged(nameof(HasDiscount));
+
+    partial void OnStudioSlugChanged(string value) => OnPropertyChanged(nameof(HasStudioSlug));
 }
 
-public sealed class ObservableStoreItems : System.Collections.ObjectModel.ObservableCollection<StoreItemViewModel>;
+public partial class StoreStudioDetailViewModel : ObservableObject
+{
+    [ObservableProperty]
+    private string name = string.Empty;
+
+    [ObservableProperty]
+    private string slug = string.Empty;
+
+    [ObservableProperty]
+    private string description = string.Empty;
+
+    [ObservableProperty]
+    private string websiteUrl = string.Empty;
+
+    [ObservableProperty]
+    private bool isVerified;
+
+    [ObservableProperty]
+    private int followerCount;
+
+    [ObservableProperty]
+    private bool isFollowing;
+
+    public ObservableCollection<StoreGameViewModel> Games { get; } = [];
+
+    public string FollowButtonText => IsFollowing ? "Seguindo Produtora ✓" : "+ Seguir Produtora";
+
+    public string FollowerSummary => $"{FollowerCount} seguidores";
+
+    partial void OnIsFollowingChanged(bool value) => OnPropertyChanged(nameof(FollowButtonText));
+
+    partial void OnFollowerCountChanged(int value) => OnPropertyChanged(nameof(FollowerSummary));
+}

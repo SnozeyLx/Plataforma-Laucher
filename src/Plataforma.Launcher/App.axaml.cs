@@ -50,12 +50,14 @@ public partial class App : Application
             {
                 Timeout = TimeSpan.FromHours(2)
             };
+            var chatRealtimeService = new FriendChatRealtimeService();
             var viewModel = new MainViewModel(
                 new PlatformApiClient(httpClient),
                 new GameInstallationService(downloadHttpClient),
                 LauncherProtocol.FindGameLaunchUri(desktop.Args),
                 new LauncherSettingsStore(),
-                new LauncherUpdateService(apiBaseAddress));
+                new LauncherUpdateService(apiBaseAddress),
+                chatRealtimeService);
             viewModel.LoadRememberedEmail();
             var mainWindow = new MainWindow
             {
@@ -89,6 +91,7 @@ public partial class App : Application
             desktop.Exit += (_, _) =>
             {
                 instanceCoordinator.Dispose();
+                _ = chatRealtimeService.DisposeAsync().AsTask();
                 httpClient.Dispose();
                 downloadHttpClient.Dispose();
             };
