@@ -1,17 +1,18 @@
+using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text;
-using System.Diagnostics;
 
 namespace Plataforma.Launcher.Services;
 
 /// <summary>
-/// Forwards launcher activation and game requests to the running instance.
+/// Forwards launcher activation and game requests to the running instance without blocking UI shutdown.
 /// </summary>
 public sealed class LauncherInstanceCoordinator : IDisposable
 {
     private const string PipeName = "PlaylabLauncherActivation";
     private readonly CancellationTokenSource _cancellation = new();
     private readonly Task _listenerTask;
+    private int _disposed;
 
     /// <summary>
     /// Gets the named mutex used to keep one launcher process per session.
@@ -21,12 +22,12 @@ public sealed class LauncherInstanceCoordinator : IDisposable
         : "PlaylabLauncher";
 
     /// <summary>
-    /// Starts forwarding activation messages to the supplied handler.
+    /// Starts forwarding activation messages on a background thread pool task.
     /// </summary>
     public LauncherInstanceCoordinator(Action<string?> activationHandler)
     {
         ArgumentNullException.ThrowIfNull(activationHandler);
-        _listenerTask = ListenAsync(activationHandler);
+        _listenerTask = Task.Run(() => ListenAsync(activationHandler));
     }
 
     /// <summary>
@@ -35,7 +36,7 @@ public sealed class LauncherInstanceCoordinator : IDisposable
     public static void ForwardToRunningInstance(string? launchUri)
     {
         using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out);
-        client.Connect(5000);
+        client.Connect(3000);
         using var writer = new StreamWriter(
             client,
             new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
@@ -49,12 +50,20 @@ public sealed class LauncherInstanceCoordinator : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
         _cancellation.Cancel();
         try
         {
-            _listenerTask.GetAwaiter().GetResult();
+            _listenerTask.Wait(TimeSpan.FromMilliseconds(250));
         }
-        catch (OperationCanceledException) when (_cancellation.IsCancellationRequested)
+        catch (AggregateException)
+        {
+        }
+        catch (OperationCanceledException)
         {
         }
         finally
@@ -81,16 +90,20 @@ public sealed class LauncherInstanceCoordinator : IDisposable
                     maxNumberOfServerInstances: 1,
                     PipeTransmissionMode.Byte,
                     pipeOptions);
-                await server.WaitForConnectionAsync(_cancellation.Token);
+                await server.WaitForConnectionAsync(_cancellation.Token).ConfigureAwait(false);
                 using var reader = new StreamReader(
                     server,
                     new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
                     detectEncodingFromByteOrderMarks: false,
                     leaveOpen: true);
-                var request = await reader.ReadLineAsync(_cancellation.Token);
+                var request = await reader.ReadLineAsync(_cancellation.Token).ConfigureAwait(false);
                 activationHandler(string.IsNullOrWhiteSpace(request) ? null : request);
             }
             catch (OperationCanceledException) when (_cancellation.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (ObjectDisposedException)
             {
                 return;
             }

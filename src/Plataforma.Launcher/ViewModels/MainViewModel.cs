@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Text.Json;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -24,6 +25,10 @@ public partial class MainViewModel : ObservableObject
     private string? _pendingLaunchUri;
     private UpdateInfo? _availableUpdate;
     private CancellationTokenSource? _activeDownloadCts;
+
+    public event Action? RequestMinimizeWindow;
+    public event Action? TrayStateInvalidated;
+    public event Action? RequestExplicitShutdown;
 
     private string _loadedProfileName = string.Empty;
     private int _loadedProfileIconId = 1;
@@ -248,7 +253,18 @@ public partial class MainViewModel : ObservableObject
 
     public string LevelBadgeText => $"Nível {PlatformLevel} · {PlatformExperience} XP";
 
-    public string LauncherServiceStatusText => "Serviço de Jogos: ● Conectado";
+    public string LauncherServiceStatusText => $"Serviço de Jogos: ● Conectado · {LauncherVersionLabel}";
+
+    public string LauncherVersionLabel
+    {
+        get
+        {
+            var version = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version;
+            return version is null
+                ? "v1.1.1"
+                : $"v{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
+        }
+    }
 
     public string TwoFactorPhaseTwoText =>
         "Autenticação em 2 etapas (2FA) via App Autenticador · Em breve na Fase 2";
@@ -295,17 +311,15 @@ public partial class MainViewModel : ObservableObject
         ? "Selecione um amigo para conversar"
         : $"{SelectedChatFriend.PlayerName} · {SelectedChatFriend.PresenceText}";
 
-    public string SelectedProfileAvatarHex => GetAvatarAccentHex(ProfileIconId);
+    public string SelectedProfileAvatarHex => LauncherAvatarCatalog.GetAccentHex(ProfileIconId);
+    public Bitmap? SelectedProfileAvatarBitmap => LauncherAvatarCatalog.GetBitmap(ProfileIconId);
+    public string SelectedProfileAvatarName => LauncherAvatarCatalog.GetEntry(ProfileIconId).Name;
     public string SelectedBannerColorHex => GetBannerAccentHex(BannerThemeId);
 
-    public bool IsIcon1Selected => ProfileIconId == 1;
-    public bool IsIcon2Selected => ProfileIconId == 2;
-    public bool IsIcon3Selected => ProfileIconId == 3;
-    public bool IsIcon4Selected => ProfileIconId == 4;
-    public bool IsIcon5Selected => ProfileIconId == 5;
-    public bool IsIcon6Selected => ProfileIconId == 6;
-    public bool IsIcon7Selected => ProfileIconId == 7;
-    public bool IsIcon8Selected => ProfileIconId == 8;
+    public IReadOnlyList<LauncherAvatarOptionViewModel> AvatarOptions { get; } =
+        LauncherAvatarCatalog.Entries
+            .Select(entry => new LauncherAvatarOptionViewModel(entry, entry.Id == 1))
+            .ToArray();
 
     public MainViewModel(
         PlatformApiClient apiClient,
@@ -977,6 +991,31 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void DismissError()
+    {
+        ErrorMessage = string.Empty;
+    }
+
+    [RelayCommand]
+    private void DismissStatus()
+    {
+        StatusMessage = string.Empty;
+    }
+
+    public void PrepareForShutdown()
+    {
+        try
+        {
+            _activeDownloadCts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+
+        _ = Task.Run(() => _chatRealtime.DisconnectAsync());
+    }
+
+    [RelayCommand]
     private void SelectExecutable(string executablePath)
     {
         if (SelectedGame is null || string.IsNullOrWhiteSpace(executablePath))
@@ -1053,6 +1092,10 @@ public partial class MainViewModel : ObservableObject
             });
             game.LastPlayed = "Agora";
             StatusMessage = $"Iniciando {game.Title}...";
+            if (MinimizeToTrayOnGameLaunch)
+            {
+                RequestMinimizeWindow?.Invoke();
+            }
         }
         catch (Exception exception)
         {
@@ -1627,6 +1670,8 @@ public partial class MainViewModel : ObservableObject
 
             await _updateService.DownloadUpdatesAsync(_availableUpdate, progress, CancellationToken.None);
             LauncherUpdateMessage = "Reiniciando para aplicar atualização...";
+            PrepareForShutdown();
+            RequestExplicitShutdown?.Invoke();
             _updateService.ApplyUpdatesAndRestart(_availableUpdate, []);
         }
         catch (Exception exception)
@@ -1650,7 +1695,7 @@ public partial class MainViewModel : ObservableObject
             {
                 IsLauncherUpdateAvailable = true;
                 LauncherUpdateMessage =
-                    $"Nova versão ON FIRE v{_availableUpdate.TargetFullRelease.Version} disponível.";
+                    $"Atualização v{_availableUpdate.TargetFullRelease.Version} disponível (atual: {LauncherVersionLabel}).";
             }
         }
         catch
@@ -2045,13 +2090,16 @@ public partial class MainViewModel : ObservableObject
     private void RebuildQuickLaunch()
     {
         QuickLaunchGames.Clear();
-        foreach (var game in Games.OrderByDescending(g => g.IsInstalled).ThenByDescending(g => g.IsFavorite).Take(3))
+        foreach (var game in Games.OrderByDescending(g => g.IsInstalled).ThenByDescending(g => g.IsFavorite).Take(5))
         {
             QuickLaunchGames.Add(game);
         }
 
         OnPropertyChanged(nameof(HasQuickLaunchGames));
+        TrayStateInvalidated?.Invoke();
     }
+
+    partial void OnIsAuthenticatedChanged(bool value) => TrayStateInvalidated?.Invoke();
 
     private static StoreGameViewModel MapStoreGameCard(StoreGameCardResponse card)
     {
@@ -2260,17 +2308,8 @@ public partial class MainViewModel : ObservableObject
         return palette[hash % palette.Length];
     }
 
-    private static string GetAvatarAccentHex(int iconId) => iconId switch
-    {
-        2 => "#38BDF8",
-        3 => "#22C55E",
-        4 => "#FBBF24",
-        5 => "#A855F7",
-        6 => "#EC4899",
-        7 => "#14B8A6",
-        8 => "#EF4444",
-        _ => "#F97316"
-    };
+    private static string GetAvatarAccentHex(int iconId) =>
+        LauncherAvatarCatalog.GetAccentHex(iconId);
 
     private static string GetBannerAccentHex(int bannerId) => bannerId switch
     {
@@ -2344,15 +2383,14 @@ public partial class MainViewModel : ObservableObject
     partial void OnSecurityStatusMessageChanged(string value) => OnPropertyChanged(nameof(HasSecurityStatus));
     partial void OnProfileIconIdChanged(int value)
     {
+        var safeId = LauncherAvatarCatalog.NormalizeId(value);
         OnPropertyChanged(nameof(SelectedProfileAvatarHex));
-        OnPropertyChanged(nameof(IsIcon1Selected));
-        OnPropertyChanged(nameof(IsIcon2Selected));
-        OnPropertyChanged(nameof(IsIcon3Selected));
-        OnPropertyChanged(nameof(IsIcon4Selected));
-        OnPropertyChanged(nameof(IsIcon5Selected));
-        OnPropertyChanged(nameof(IsIcon6Selected));
-        OnPropertyChanged(nameof(IsIcon7Selected));
-        OnPropertyChanged(nameof(IsIcon8Selected));
+        OnPropertyChanged(nameof(SelectedProfileAvatarBitmap));
+        OnPropertyChanged(nameof(SelectedProfileAvatarName));
+        foreach (var option in AvatarOptions)
+        {
+            option.IsSelected = option.Id == safeId;
+        }
     }
 
     partial void OnBannerThemeIdChanged(int value) => OnPropertyChanged(nameof(SelectedBannerColorHex));

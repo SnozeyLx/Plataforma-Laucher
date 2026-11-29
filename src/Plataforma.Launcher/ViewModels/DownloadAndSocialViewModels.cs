@@ -1,4 +1,6 @@
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Plataforma.Launcher.Services;
 
 namespace Plataforma.Launcher.ViewModels;
 
@@ -64,6 +66,8 @@ public partial class SocialFriendViewModel : ObservableObject
 
     public string Initial => string.IsNullOrWhiteSpace(PlayerName) ? "P" : PlayerName[..1].ToUpperInvariant();
 
+    public Bitmap? AvatarBitmap => LauncherAvatarCatalog.GetBitmap(ProfileIconId);
+
     public string PresenceColor => IsOnline ? "#22C55E" : "#64748B";
 
     public string PresenceText => IsOnline ? "Online" : "Offline";
@@ -81,6 +85,8 @@ public partial class SocialFriendViewModel : ObservableObject
     partial void OnUnreadCountChanged(int value) => OnPropertyChanged(nameof(HasUnread));
 
     partial void OnLastMessagePreviewChanged(string value) => OnPropertyChanged(nameof(HasPreview));
+
+    partial void OnProfileIconIdChanged(int value) => OnPropertyChanged(nameof(AvatarBitmap));
 }
 
 public partial class SocialSearchResultViewModel : ObservableObject

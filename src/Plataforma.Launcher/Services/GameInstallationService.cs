@@ -220,6 +220,41 @@ public sealed class GameInstallationService(HttpClient httpClient)
         return [];
     }
 
+    /// <summary>
+    /// Cleans up leftover temporary download directories left behind by terminated installations.
+    /// </summary>
+    public void CleanupOrphanWorkingDirectories(string? installRootDirectory = null)
+    {
+        var root = string.IsNullOrWhiteSpace(installRootDirectory)
+            ? LauncherSettingsStore.DefaultInstallRootPath
+            : installRootDirectory.Trim();
+
+        if (!Directory.Exists(root))
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (var gameDirectory in Directory.EnumerateDirectories(root))
+            {
+                foreach (var workingDirectory in Directory.EnumerateDirectories(gameDirectory, ".install-*"))
+                {
+                    try
+                    {
+                        Directory.Delete(workingDirectory, recursive: true);
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+        }
+        catch
+        {
+        }
+    }
+
     private static string GetGameRoot(string gameSlug, string? installRootDirectory)
     {
         ValidateSlug(gameSlug);

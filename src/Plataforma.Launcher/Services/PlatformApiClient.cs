@@ -13,6 +13,7 @@ public sealed class PlatformApiClient(HttpClient httpClient)
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _httpClient = httpClient
         ?? throw new ArgumentNullException(nameof(httpClient));
+    private readonly SemaphoreSlim _refreshLock = new(1, 1);
     private AuthTokensResponse? _tokens;
 
     /// <summary>
@@ -531,6 +532,59 @@ public sealed class PlatformApiClient(HttpClient httpClient)
         if (_tokens is null || string.IsNullOrWhiteSpace(_tokens.AccessToken))
         {
             throw new InvalidOperationException("Faça login para continuar.");
+        }
+
+        if (_tokens.AccessTokenExpiresAtUtc <= DateTime.UtcNow.AddSeconds(45)
+            && !string.IsNullOrWhiteSpace(_tokens.RefreshToken))
+        {
+            _ = TryRefreshTokensAsync(CancellationToken.None);
+        }
+    }
+
+    public async Task<bool> TryRefreshTokensAsync(CancellationToken cancellationToken)
+    {
+        var currentRefresh = _tokens?.RefreshToken;
+        if (string.IsNullOrWhiteSpace(currentRefresh))
+        {
+            return false;
+        }
+
+        await _refreshLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (_tokens is null || _tokens.AccessTokenExpiresAtUtc > DateTime.UtcNow.AddSeconds(45))
+            {
+                return _tokens is not null;
+            }
+
+            using var response = await _httpClient.PostAsJsonAsync(
+                "api/auth/refresh",
+                new LogoutRequest(_tokens.RefreshToken),
+                JsonOptions,
+                cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return false;
+            }
+
+            var refreshed = await response.Content.ReadFromJsonAsync<AuthTokensResponse>(JsonOptions, cancellationToken);
+            if (refreshed is null || string.IsNullOrWhiteSpace(refreshed.AccessToken))
+            {
+                return false;
+            }
+
+            _tokens = refreshed;
+            _httpClient.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", refreshed.AccessToken);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            _refreshLock.Release();
         }
     }
 

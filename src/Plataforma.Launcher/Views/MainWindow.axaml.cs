@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Plataforma.Launcher.ViewModels;
@@ -10,6 +11,33 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+    }
+
+    private void OnStoreSearchKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && DataContext is MainViewModel vm)
+        {
+            e.Handled = true;
+            _ = vm.LoadStoreGamesCommand.ExecuteAsync(null);
+        }
+    }
+
+    private void OnPlayerSearchKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && DataContext is MainViewModel vm)
+        {
+            e.Handled = true;
+            _ = vm.SearchPlayersCommand.ExecuteAsync(null);
+        }
+    }
+
+    private void OnChatInputKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && DataContext is MainViewModel vm)
+        {
+            e.Handled = true;
+            _ = vm.SendChatMessageCommand.ExecuteAsync(null);
+        }
     }
 
     private async void OnBrowseLocalExecutableClick(object? sender, RoutedEventArgs e)

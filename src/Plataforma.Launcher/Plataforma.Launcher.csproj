@@ -6,6 +6,12 @@
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\on-fire-logo.ico</ApplicationIcon>
+    <Version>1.1.1</Version>
+    <AssemblyTitle>ONFIRE Launcher</AssemblyTitle>
+    <Product>ONFIRE Launcher</Product>
+    <Company>ONFIRE</Company>
+    <Authors>ONFIRE</Authors>
+    <Copyright>Copyright © 2026 ONFIRE</Copyright>
   </PropertyGroup>
 
   <ItemGroup>

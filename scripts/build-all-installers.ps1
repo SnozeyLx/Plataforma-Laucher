@@ -1,5 +1,9 @@
 param(
-    [string]$Version = "1.1.0",
+    # Versionamento Semântico (MAJOR.MINOR.PATCH):
+    # - 1º número (MAJOR): atualizações pesadas / grandes mudanças estruturais
+    # - 2º número (MINOR): atualizações importantes / novas funcionalidades
+    # - 3º número (PATCH): ajustes leves / correções pontuais
+    [string]$Version = "",
     [string]$OutputRoot = "C:\Users\Richard\OnFire-Installers"
 )
 
@@ -7,6 +11,13 @@ $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $projectPath = Join-Path $repoRoot "src\Plataforma.Launcher\Plataforma.Launcher.csproj"
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    [xml]$csprojXml = Get-Content $projectPath
+    $Version = ($csprojXml.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+    if ([string]::IsNullOrWhiteSpace($Version)) {
+        $Version = "1.1.1"
+    }
+}
 $assetDir = Join-Path $repoRoot "src\Plataforma.Launcher\Assets"
 $icoPath = Join-Path $assetDir "on-fire-logo.ico"
 $pngPath = Join-Path $assetDir "on-fire-logo.png"

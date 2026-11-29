@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Plataforma.Launcher.Services;
 using System.Diagnostics;
 using System.Threading;
@@ -8,9 +8,6 @@ namespace Plataforma.Launcher;
 
 sealed class Program
 {
-    // Initialization code. Don't use any Avalonia, third-party APIs or any
-    // SynchronizationContext-reliant code before AppMain is called: things aren't initialized
-    // yet and stuff might break.
     [STAThread]
     public static void Main(string[] args)
     {
@@ -19,8 +16,19 @@ sealed class Program
         using var mutex = new Mutex(
             initiallyOwned: false,
             LauncherInstanceCoordinator.MutexName,
-            out var createdNew);
-        if (!createdNew)
+            out _);
+
+        var hasOwnership = false;
+        try
+        {
+            hasOwnership = mutex.WaitOne(TimeSpan.Zero, exitContext: false);
+        }
+        catch (AbandonedMutexException)
+        {
+            hasOwnership = true;
+        }
+
+        if (!hasOwnership)
         {
             try
             {
@@ -43,14 +51,22 @@ sealed class Program
             return;
         }
 
-        mutex.WaitOne();
         try
         {
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
         finally
         {
-            mutex.ReleaseMutex();
+            if (hasOwnership)
+            {
+                try
+                {
+                    mutex.ReleaseMutex();
+                }
+                catch (ApplicationException)
+                {
+                }
+            }
         }
     }
 
