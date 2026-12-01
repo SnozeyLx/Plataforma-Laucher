@@ -301,6 +301,12 @@
 
                         <Button Classes="secondary"
                                 Padding="10,6"
+                                Content="⚙ Config"
+                                ToolTip.Tip="Abrir Configurações do Launcher e Pasta de Jogos"
+                                Command="{Binding OpenDesktopSettingsCommand}"/>
+
+                        <Button Classes="secondary"
+                                Padding="10,6"
                                 Content="↻ Sincronizar"
                                 Command="{Binding RefreshAllCommand}"/>
 
@@ -624,76 +630,107 @@
                                             BorderBrush="#1F2937"
                                             BorderThickness="1"
                                             CornerRadius="14"
-                                            Padding="24">
-                                        <Grid ColumnDefinitions="Auto,*,Auto">
-                                            <Border Width="84"
-                                                    Height="84"
-                                                    CornerRadius="16"
-                                                    Background="{Binding SelectedGame.CoverAccentHex}">
-                                                <TextBlock Text="{Binding SelectedGame.CoverInitial}"
-                                                           HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center"
-                                                           FontSize="36"
-                                                           FontWeight="Black"
-                                                           Foreground="#0A0E17"/>
-                                            </Border>
-
-                                            <StackPanel Grid.Column="1" Margin="20,0" VerticalAlignment="Center" Spacing="6">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <TextBlock Text="{Binding SelectedGame.Title}"
-                                                               FontSize="26"
+                                            Padding="22">
+                                        <StackPanel Spacing="16">
+                                            <Grid ColumnDefinitions="Auto,*">
+                                                <Border Width="76"
+                                                        Height="76"
+                                                        CornerRadius="16"
+                                                        VerticalAlignment="Top"
+                                                        Background="{Binding SelectedGame.CoverAccentHex}">
+                                                    <TextBlock Text="{Binding SelectedGame.CoverInitial}"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"
+                                                               FontSize="34"
                                                                FontWeight="Black"
-                                                               Foreground="#F8FAFC"/>
-                                                    <Button Classes="ghost"
-                                                            Padding="6,2"
-                                                            FontSize="18"
-                                                            Foreground="#FBBF24"
-                                                            Content="{Binding SelectedGame.FavoriteGlyph}"
-                                                            Command="{Binding ToggleFavoriteCommand}"
-                                                            CommandParameter="{Binding SelectedGame}"/>
-                                                </StackPanel>
-                                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                                    <TextBlock Text="{Binding SelectedGame.Status}"
-                                                               FontSize="13"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="#38BDF8"/>
-                                                    <TextBlock Text="·" Foreground="#64748B"/>
-                                                    <Button Classes="ghost"
-                                                            Padding="4,0"
-                                                            IsVisible="{Binding SelectedGame.HasStudioSlug}"
-                                                            Command="{Binding OpenStudioCommand}"
-                                                            CommandParameter="{Binding SelectedGame.StudioSlug}">
-                                                        <TextBlock Text="{Binding SelectedGame.StudioName}"
-                                                                   FontSize="13"
-                                                                   Foreground="#FBBF24"/>
-                                                    </Button>
-                                                </StackPanel>
-                                                <ProgressBar IsVisible="{Binding SelectedGame.IsDownloading}"
-                                                             Minimum="0"
-                                                             Maximum="100"
-                                                             Value="{Binding SelectedGame.DownloadPercent}"
-                                                             Height="8"
-                                                             Foreground="#F97316"
-                                                             Background="#0A0E17"/>
-                                                <TextBlock IsVisible="{Binding SelectedGame.IsDownloading}"
-                                                           Text="{Binding SelectedGame.DownloadProgressText}"
-                                                           FontSize="12"
-                                                           Foreground="#CBD5E1"/>
-                                            </StackPanel>
+                                                               Foreground="#0A0E17"/>
+                                                </Border>
 
-                                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="8">
+                                                <StackPanel Grid.Column="1" Margin="18,0,0,0" VerticalAlignment="Center" Spacing="6">
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <TextBlock Text="{Binding SelectedGame.Title}"
+                                                                   TextWrapping="Wrap"
+                                                                   FontSize="22"
+                                                                   FontWeight="Black"
+                                                                   Foreground="#F8FAFC"/>
+                                                        <Button Grid.Column="1"
+                                                                Margin="8,0,0,0"
+                                                                Classes="ghost"
+                                                                Padding="6,2"
+                                                                VerticalAlignment="Top"
+                                                                FontSize="18"
+                                                                Foreground="#FBBF24"
+                                                                Content="{Binding SelectedGame.FavoriteGlyph}"
+                                                                Command="{Binding ToggleFavoriteCommand}"
+                                                                CommandParameter="{Binding SelectedGame}"/>
+                                                    </Grid>
+                                                    <WrapPanel Orientation="Horizontal">
+                                                        <TextBlock Text="{Binding SelectedGame.Status}"
+                                                                   Margin="0,0,8,0"
+                                                                   FontSize="13"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="#38BDF8"/>
+                                                        <TextBlock Text="·" Margin="0,0,8,0" Foreground="#64748B"/>
+                                                        <Button Classes="ghost"
+                                                                Padding="4,0"
+                                                                IsVisible="{Binding SelectedGame.HasStudioSlug}"
+                                                                Command="{Binding OpenStudioCommand}"
+                                                                CommandParameter="{Binding SelectedGame.StudioSlug}">
+                                                            <TextBlock Text="{Binding SelectedGame.StudioName}"
+                                                                       FontSize="13"
+                                                                       Foreground="#FBBF24"/>
+                                                        </Button>
+                                                    </WrapPanel>
+                                                    <ProgressBar IsVisible="{Binding SelectedGame.IsDownloading}"
+                                                                 Minimum="0"
+                                                                 Maximum="100"
+                                                                 Value="{Binding SelectedGame.DownloadPercent}"
+                                                                 Height="8"
+                                                                 Foreground="#F97316"
+                                                                 Background="#0A0E17"/>
+                                                    <TextBlock IsVisible="{Binding SelectedGame.IsDownloading}"
+                                                               Text="{Binding SelectedGame.DownloadProgressText}"
+                                                               FontSize="12"
+                                                               Foreground="#CBD5E1"/>
+                                                </StackPanel>
+                                            </Grid>
+
+                                            <WrapPanel Orientation="Horizontal">
                                                 <Button Classes="primary"
-                                                        Padding="22,12"
+                                                        Margin="0,0,10,8"
+                                                        Padding="20,10"
                                                         Content="{Binding SelectedGame.PlayActionLabel}"
                                                         Command="{Binding PlayPrimaryActionCommand}"
                                                         CommandParameter="{Binding SelectedGame}"/>
                                                 <Button IsVisible="{Binding SelectedGame.CanPlayWebGl}"
                                                         Classes="secondary"
+                                                        Margin="0,0,10,8"
+                                                        Padding="14,10"
                                                         Content="▶ Jogar no Navegador (WebGL)"
                                                         Command="{Binding PlayWebGlBuildCommand}"
                                                         CommandParameter="{Binding SelectedGame}"/>
-                                            </StackPanel>
-                                        </Grid>
+                                                <Button IsVisible="{Binding SelectedGame.IsInstalled}"
+                                                        Classes="secondary"
+                                                        Margin="0,0,8,8"
+                                                        Padding="11,8"
+                                                        FontSize="12"
+                                                        Content="📁 Pasta"
+                                                        ToolTip.Tip="Abrir pasta onde este jogo está instalado"
+                                                        Command="{Binding OpenGameFolderCommand}"
+                                                        CommandParameter="{Binding SelectedGame}"/>
+                                                <Button IsVisible="{Binding SelectedGame.IsInstalled}"
+                                                        Classes="secondary"
+                                                        Margin="0,0,0,8"
+                                                        Padding="11,8"
+                                                        FontSize="12"
+                                                        BorderBrush="#7F1D1D"
+                                                        Foreground="#FCA5A5"
+                                                        Content="🗑 Desinstalar"
+                                                        ToolTip.Tip="Remover os arquivos deste jogo do computador"
+                                                        Command="{Binding UninstallSelectedGameCommand}"
+                                                        CommandParameter="{Binding SelectedGame}"/>
+                                            </WrapPanel>
+                                        </StackPanel>
                                     </Border>
 
                                     <!-- Executable Selection / Manual .exe Attachment -->
@@ -703,17 +740,20 @@
                                             CornerRadius="12"
                                             Padding="18">
                                         <Grid ColumnDefinitions="*,Auto">
-                                            <StackPanel Spacing="6">
+                                            <StackPanel Margin="0,0,14,0" Spacing="6">
                                                 <TextBlock Text="ARQUIVO DO JOGO NO COMPUTADOR"
                                                            FontSize="11"
                                                            FontWeight="Bold"
                                                            Foreground="#94A3B8"/>
                                                 <TextBlock Text="{Binding SelectedGame.SelectedExecutablePath}"
                                                            IsVisible="{Binding SelectedGame.IsInstalled}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip.Tip="{Binding SelectedGame.SelectedExecutablePath}"
                                                            FontSize="12"
                                                            Foreground="#CBD5E1"/>
                                                 <TextBlock Text="Baixe pela plataforma ou vincule um executável local (.exe)."
                                                            IsVisible="{Binding !SelectedGame.IsInstalled}"
+                                                           TextWrapping="Wrap"
                                                            FontSize="12"
                                                            Foreground="#64748B"/>
                                                 <ComboBox IsVisible="{Binding SelectedGame.IsExecutableSelectionRequired}"
@@ -726,6 +766,7 @@
                                                     Classes="secondary"
                                                     VerticalAlignment="Center"
                                                     Content="Vincular .exe local..."
+                                                    CommandParameter="{Binding SelectedGame}"
                                                     Click="OnBrowseLocalExecutableClick"/>
                                         </Grid>
                                     </Border>
@@ -1600,21 +1641,30 @@
                                     CornerRadius="14"
                                     Padding="22">
                                 <StackPanel Spacing="16">
-                                    <TextBlock Text="CONFIGURAÇÕES DO DESKTOP WINDOWS" FontSize="16" FontWeight="Black"/>
+                                    <TextBlock Text="CONFIGURAÇÕES DO DESKTOP ON FIRE" FontSize="16" FontWeight="Black"/>
 
-                                    <Border Background="#162033" BorderBrush="#1F2937" BorderThickness="1" CornerRadius="10" Padding="12">
-                                        <StackPanel Spacing="3">
-                                            <TextBlock Text="{Binding LauncherVersionLabel}" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC"/>
-                                            <TextBlock Text="Versionamento: 1º número = atualizações pesadas · 2º = importantes · 3º = ajustes leves" FontSize="11" Foreground="#94A3B8"/>
-                                        </StackPanel>
+                                    <Border Background="#162033" BorderBrush="#1F2937" BorderThickness="1" CornerRadius="10" Padding="14">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Spacing="3" Margin="0,0,12,0">
+                                                <TextBlock Text="{Binding LauncherVersionLabel}" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                <TextBlock Text="Versionamento: 1º número = atualizações pesadas · 2º = importantes · 3º = ajustes leves" TextWrapping="Wrap" FontSize="11" Foreground="#94A3B8"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1"
+                                                    Classes="secondary"
+                                                    VerticalAlignment="Center"
+                                                    Content="Verificar Atualizações"
+                                                    Command="{Binding CheckForLauncherUpdatesManualCommand}"/>
+                                        </Grid>
                                     </Border>
 
-                                    <StackPanel Spacing="6">
+                                    <StackPanel Spacing="8">
                                         <TextBlock Text="PASTA PADRÃO DE INSTALAÇÃO DE JOGOS" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
-                                        <Grid ColumnDefinitions="*,Auto">
-                                            <TextBox Classes="input" IsReadOnly="True" Text="{Binding InstallRootPath}"/>
-                                            <Button Grid.Column="1" Margin="10,0,0,0" Classes="secondary" Content="Procurar Pasta..." Click="OnBrowseInstallDirectoryClick"/>
-                                        </Grid>
+                                        <TextBox Classes="input" IsReadOnly="True" Text="{Binding InstallRootPath}"/>
+                                        <WrapPanel Orientation="Horizontal">
+                                            <Button Margin="0,4,8,0" Classes="secondary" Content="Procurar Pasta..." Click="OnBrowseInstallDirectoryClick"/>
+                                            <Button Margin="0,4,8,0" Classes="secondary" Content="📁 Abrir Pasta" Command="{Binding OpenInstallRootFolderCommand}"/>
+                                            <Button Margin="0,4,0,0" Classes="ghost" Content="Restaurar Padrão (OnFire\Games)" Command="{Binding ResetDefaultInstallRootPathCommand}"/>
+                                        </WrapPanel>
                                     </StackPanel>
 
                                     <ToggleSwitch Content="Iniciar ON FIRE junto com o Windows" IsChecked="{Binding LaunchAtStartup}"/>
@@ -1929,6 +1979,51 @@
                 <StackPanel Orientation="Horizontal" Spacing="12">
                     <TextBlock Text="🔥" FontSize="18"/>
                     <TextBlock Text="{Binding BusyText}" VerticalAlignment="Center" FontSize="14" FontWeight="SemiBold" Foreground="#F8FAFC"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Discord-Style Full-Window Startup & Login Update Gate -->
+        <Grid IsVisible="{Binding IsStartupUpdateGateVisible}"
+              Background="#F5070A11"
+              ZIndex="999">
+            <Border Width="380"
+                    Background="#111827"
+                    BorderBrush="#1F2937"
+                    BorderThickness="1"
+                    CornerRadius="18"
+                    Padding="32"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <StackPanel Spacing="16" HorizontalAlignment="Center">
+                    <Image Source="avares://Plataforma.Launcher/Assets/on-fire-logo.png"
+                           Width="76"
+                           Height="76"
+                           HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding StartupGateTitle}"
+                               FontSize="18"
+                               FontWeight="Black"
+                               Foreground="#F8FAFC"
+                               TextAlignment="Center"
+                               HorizontalAlignment="Center"/>
+                    <ProgressBar Minimum="0"
+                                 Maximum="100"
+                                 Width="280"
+                                 Height="8"
+                                 IsIndeterminate="{Binding IsStartupGateIndeterminate}"
+                                 Value="{Binding LauncherUpdateProgress}"
+                                 Foreground="#F97316"
+                                 Background="#1F2937"/>
+                    <TextBlock Text="{Binding StartupGateStatus}"
+                               FontSize="13"
+                               Foreground="#CBD5E1"
+                               TextWrapping="Wrap"
+                               TextAlignment="Center"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding LauncherVersionLabel}"
+                               FontSize="11"
+                               Foreground="#64748B"
+                               HorizontalAlignment="Center"/>
                 </StackPanel>
             </Border>
         </Grid>

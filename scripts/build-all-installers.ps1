@@ -83,6 +83,8 @@ Reset-OutputDir $winOut
     --packDir $winPub `
     --mainExe "Plataforma.Launcher.exe" `
     --icon $icoPath `
+    --splashImage $pngPath `
+    --splashProgressColor "#F97316" `
     --runtime win-x64 `
     --channel win-x64 `
     --outputDir $winOut

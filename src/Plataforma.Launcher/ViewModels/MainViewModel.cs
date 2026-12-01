@@ -186,6 +186,18 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private int launcherUpdateProgress;
 
+    // Discord-style Startup & Login Update Gate
+    [ObservableProperty]
+    private bool isStartupUpdateGateVisible;
+
+    [ObservableProperty]
+    private string startupGateTitle = "ON FIRE Launcher";
+
+    [ObservableProperty]
+    private string startupGateStatus = "Verificando atualizações...";
+
+    public bool IsStartupGateIndeterminate => !IsUpdatingLauncher;
+
     // Downloads Bar
     [ObservableProperty]
     private DownloadQueueItemViewModel? activeDownload;
@@ -488,31 +500,41 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        IsBusy = true;
-        BusyText = "Autenticando na ON FIRE...";
+        IsBusy = false;
+        IsStartupUpdateGateVisible = true;
+        StartupGateTitle = "ON FIRE Launcher";
+        StartupGateStatus = "Verificando atualizações...";
 
         try
         {
+            await CheckAndAutoUpdateAsync(CancellationToken.None);
+
+            StartupGateStatus = "Autenticando na ON FIRE...";
             await _apiClient.LoginAsync(Email, Password, CancellationToken.None);
             Password = string.Empty;
             PersistLauncherSettings();
-            IsAuthenticated = true;
+
+            StartupGateStatus = "Sincronizando biblioteca, loja e amigos...";
             await LoadAuthenticatedStateAsync(CancellationToken.None);
+            IsAuthenticated = true;
 
             if (!string.IsNullOrWhiteSpace(_pendingLaunchUri))
             {
                 var uri = _pendingLaunchUri;
                 _pendingLaunchUri = null;
+                IsStartupUpdateGateVisible = false;
                 await HandleLaunchUriAsync(uri, CancellationToken.None);
             }
         }
         catch (Exception exception)
         {
+            IsAuthenticated = false;
             ErrorMessage = MapFriendlyError(exception, "Não foi possível entrar.");
         }
         finally
         {
             IsBusy = false;
+            IsStartupUpdateGateVisible = false;
         }
     }
 
@@ -1084,12 +1106,22 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            Process.Start(new ProcessStartInfo
+            var startInfo = new ProcessStartInfo
             {
                 FileName = executablePath,
                 WorkingDirectory = Path.GetDirectoryName(executablePath) ?? string.Empty,
-                UseShellExecute = true
-            });
+                UseShellExecute = false
+            };
+            if (!string.IsNullOrWhiteSpace(_apiClient.AccessToken))
+            {
+                startInfo.Environment["ONFIRE_ACCESS_TOKEN"] = _apiClient.AccessToken;
+            }
+            if (_apiClient.BaseAddress is { } apiBaseAddress)
+            {
+                startInfo.Environment["ONFIRE_API_BASE_URL"] = apiBaseAddress.AbsoluteUri.TrimEnd('/');
+            }
+
+            Process.Start(startInfo);
             game.LastPlayed = "Agora";
             StatusMessage = $"Iniciando {game.Title}...";
             if (MinimizeToTrayOnGameLaunch)
@@ -1100,6 +1132,69 @@ public partial class MainViewModel : ObservableObject
         catch (Exception exception)
         {
             ErrorMessage = $"Não foi possível abrir {game.Title}: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void OpenGameFolder(LibraryGameViewModel? targetGame)
+    {
+        var game = targetGame ?? SelectedGame;
+        if (game is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var exeDir = !string.IsNullOrWhiteSpace(game.SelectedExecutablePath)
+                ? Path.GetDirectoryName(game.SelectedExecutablePath)
+                : null;
+            var targetDir = !string.IsNullOrWhiteSpace(exeDir) && Directory.Exists(exeDir)
+                ? exeDir
+                : InstallRootPath;
+            Directory.CreateDirectory(targetDir);
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = targetDir,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = $"Não foi possível abrir a pasta do jogo: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task UninstallSelectedGameAsync(LibraryGameViewModel? targetGame)
+    {
+        var game = targetGame ?? SelectedGame;
+        if (game is null || !game.IsInstalled || game.IsDownloading)
+        {
+            return;
+        }
+
+        ErrorMessage = string.Empty;
+        StatusMessage = string.Empty;
+
+        try
+        {
+            var removed = await Task.Run(() => _installationService.UninstallGame(game.Slug, InstallRootPath));
+            ApplyInstalledExecutables(game, []);
+            game.Status = game.IsWindowsBuildAvailable
+                ? "Disponível para download"
+                : game.IsWebGlBuildAvailable
+                    ? "Disponível em WebGL"
+                    : "Na biblioteca";
+            ApplyLibraryFilters();
+            RebuildQuickLaunch();
+            StatusMessage = removed
+                ? $"{game.Title} desinstalado do computador."
+                : $"Vínculo local de {game.Title} removido.";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            ErrorMessage = $"Não foi possível desinstalar {game.Title}. Feche o jogo caso esteja aberto.";
         }
     }
 
@@ -1341,10 +1436,82 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void OpenDesktopSettings()
+    {
+        ActiveSection = "ProfileSettings";
+        SelectedSettingsSubTab = "Desktop";
+        IsStudioDetailOpen = false;
+        IsGameDetailModalOpen = false;
+    }
+
+    [RelayCommand]
+    private void OpenInstallRootFolder()
+    {
+        try
+        {
+            var target = string.IsNullOrWhiteSpace(InstallRootPath)
+                ? LauncherSettingsStore.DefaultInstallRootPath
+                : InstallRootPath.Trim();
+            Directory.CreateDirectory(target);
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = target,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception exception)
+        {
+            ErrorMessage = $"Não foi possível abrir a pasta de instalação: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void ResetDefaultInstallRootPath()
+    {
+        SetInstallRootPath(LauncherSettingsStore.DefaultInstallRootPath);
+    }
+
+    [RelayCommand]
     private void SaveLauncherPreferences()
     {
         PersistLauncherSettings();
+        ApplyWindowsStartupPreference(LaunchAtStartup);
         StatusMessage = "Preferências do Desktop ON FIRE salvas.";
+    }
+
+    private static void ApplyWindowsStartupPreference(bool enable)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        try
+        {
+            using var runKey = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Run",
+                writable: true);
+            if (runKey is null)
+            {
+                return;
+            }
+
+            const string appValueName = "OnFireLauncher";
+            if (!enable)
+            {
+                runKey.DeleteValue(appValueName, throwOnMissingValue: false);
+                return;
+            }
+
+            var processPath = Environment.ProcessPath;
+            if (!string.IsNullOrWhiteSpace(processPath))
+            {
+                runKey.SetValue(appValueName, $"\"{processPath}\"");
+            }
+        }
+        catch
+        {
+        }
     }
 
     [RelayCommand]
@@ -1657,6 +1824,9 @@ public partial class MainViewModel : ObservableObject
         }
 
         IsUpdatingLauncher = true;
+        IsStartupUpdateGateVisible = true;
+        StartupGateTitle = $"Atualizando ON FIRE Launcher para v{_availableUpdate.TargetFullRelease.Version}";
+        StartupGateStatus = "Baixando atualização (0%)...";
         LauncherUpdateProgress = 0;
         LauncherUpdateMessage = "Baixando atualização do ON FIRE Launcher...";
 
@@ -1665,10 +1835,12 @@ public partial class MainViewModel : ObservableObject
             var progress = new Progress<int>(percent =>
             {
                 LauncherUpdateProgress = percent;
+                StartupGateStatus = $"Baixando atualização ({percent}%)...";
                 LauncherUpdateMessage = $"Baixando atualização ({percent}%)...";
             });
 
             await _updateService.DownloadUpdatesAsync(_availableUpdate, progress, CancellationToken.None);
+            StartupGateStatus = "Aplicando atualização e reiniciando...";
             LauncherUpdateMessage = "Reiniciando para aplicar atualização...";
             PrepareForShutdown();
             RequestExplicitShutdown?.Invoke();
@@ -1677,11 +1849,65 @@ public partial class MainViewModel : ObservableObject
         catch (Exception exception)
         {
             IsUpdatingLauncher = false;
+            IsStartupUpdateGateVisible = false;
             LauncherUpdateMessage = $"Falha ao atualizar: {exception.Message}";
         }
     }
 
+    [RelayCommand]
+    private async Task CheckForLauncherUpdatesManualAsync()
+    {
+        if (!_updateService.IsInstalled)
+        {
+            StatusMessage = $"Você está rodando em modo portátil/dev ({LauncherVersionLabel}). Auto-update funciona no aplicativo instalado.";
+            return;
+        }
+
+        IsStartupUpdateGateVisible = true;
+        StartupGateTitle = "ON FIRE Launcher";
+        StartupGateStatus = "Verificando atualizações...";
+        try
+        {
+            await CheckAndAutoUpdateAsync(CancellationToken.None);
+            if (!IsUpdatingLauncher)
+            {
+                StatusMessage = $"Seu ON FIRE Launcher já está na versão mais recente ({LauncherVersionLabel}).";
+            }
+        }
+        finally
+        {
+            if (!IsUpdatingLauncher)
+            {
+                IsStartupUpdateGateVisible = false;
+            }
+        }
+    }
+
     public async Task CheckForLauncherUpdatesAsync(CancellationToken cancellationToken)
+    {
+        if (!_updateService.IsInstalled)
+        {
+            return;
+        }
+
+        IsStartupUpdateGateVisible = true;
+        StartupGateTitle = "ON FIRE Launcher";
+        StartupGateStatus = "Verificando atualizações...";
+
+        try
+        {
+            await CheckAndAutoUpdateAsync(cancellationToken);
+        }
+        finally
+        {
+            if (!IsUpdatingLauncher)
+            {
+                IsStartupUpdateGateVisible = false;
+            }
+        }
+    }
+
+    private async Task CheckAndAutoUpdateAsync(CancellationToken cancellationToken)
     {
         if (!_updateService.IsInstalled)
         {
@@ -1696,6 +1922,7 @@ public partial class MainViewModel : ObservableObject
                 IsLauncherUpdateAvailable = true;
                 LauncherUpdateMessage =
                     $"Atualização v{_availableUpdate.TargetFullRelease.Version} disponível (atual: {LauncherVersionLabel}).";
+                await DownloadAndApplyUpdateAsync();
             }
         }
         catch
@@ -2393,5 +2620,6 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    partial void OnIsUpdatingLauncherChanged(bool value) => OnPropertyChanged(nameof(IsStartupGateIndeterminate));
     partial void OnBannerThemeIdChanged(int value) => OnPropertyChanged(nameof(SelectedBannerColorHex));
 }

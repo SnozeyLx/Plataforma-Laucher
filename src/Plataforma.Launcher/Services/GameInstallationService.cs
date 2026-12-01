@@ -221,6 +221,32 @@ public sealed class GameInstallationService(HttpClient httpClient)
     }
 
     /// <summary>
+    /// Removes installed files for the specified game from both configured and legacy locations.
+    /// </summary>
+    public bool UninstallGame(string gameSlug, string? installRootDirectory = null)
+    {
+        var roots = new[]
+        {
+            GetGameRoot(gameSlug, installRootDirectory),
+            GetLegacyGameRoot(gameSlug)
+        };
+
+        var removedAny = false;
+        foreach (var root in roots.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!Directory.Exists(root))
+            {
+                continue;
+            }
+
+            Directory.Delete(root, recursive: true);
+            removedAny = true;
+        }
+
+        return removedAny;
+    }
+
+    /// <summary>
     /// Cleans up leftover temporary download directories left behind by terminated installations.
     /// </summary>
     public void CleanupOrphanWorkingDirectories(string? installRootDirectory = null)

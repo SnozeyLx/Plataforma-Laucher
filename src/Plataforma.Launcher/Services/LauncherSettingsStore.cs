@@ -80,6 +80,12 @@ public sealed class LauncherSettingsStore
         File.WriteAllText(_settingsPath, json);
     }
 
+    private static string LegacyDefaultInstallRootPath =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Playlab",
+            "Games");
+
     private static LauncherSettings Normalize(LauncherSettings? settings)
     {
         var defaults = LauncherSettings.CreateDefault();
@@ -88,9 +94,15 @@ public sealed class LauncherSettingsStore
             return defaults;
         }
 
-        var installRoot = string.IsNullOrWhiteSpace(settings.InstallRootPath)
+        var rawInstallRoot = settings.InstallRootPath?.Trim() ?? string.Empty;
+        var legacyTrimmed = LegacyDefaultInstallRootPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var installRoot = string.IsNullOrWhiteSpace(rawInstallRoot)
+            || string.Equals(
+                rawInstallRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                legacyTrimmed,
+                StringComparison.OrdinalIgnoreCase)
             ? defaults.InstallRootPath
-            : settings.InstallRootPath.Trim();
+            : rawInstallRoot;
 
         var language = string.IsNullOrWhiteSpace(settings.PreferredLanguage)
             ? defaults.PreferredLanguage
