@@ -95,12 +95,42 @@ jobs:
 
       - name: Download previous release for delta generation
         shell: bash
+        env:
+          BUNNY_STORAGE_ZONE_NAME: ${{ vars.BUNNY_STORAGE_ZONE_NAME }}
+          BUNNY_STORAGE_API_ENDPOINT: ${{ vars.BUNNY_STORAGE_API_ENDPOINT }}
+          BUNNY_STORAGE_ACCESS_KEY: ${{ secrets.BUNNY_STORAGE_ACCESS_KEY }}
         run: |
-          vpk download http \
-            --url "https://plataforma.crefeed.com.br/auth-api/api/launcher/updates/$CHANNEL" \
-            --channel "$CHANNEL" \
-            --outputDir "$RUNNER_TEMP/launcher-releases" \
-            --allowEmptyChannel
+          set -euo pipefail
+          : "${BUNNY_STORAGE_ZONE_NAME:?Set the BUNNY_STORAGE_ZONE_NAME repository variable}"
+          : "${BUNNY_STORAGE_API_ENDPOINT:?Set the BUNNY_STORAGE_API_ENDPOINT repository variable}"
+          : "${BUNNY_STORAGE_ACCESS_KEY:?Set the BUNNY_STORAGE_ACCESS_KEY repository secret}"
+
+          release_dir="$RUNNER_TEMP/launcher-releases"
+          feed_path="$LAUNCHER_OBJECT_DIRECTORY/updates/$CHANNEL/releases.$CHANNEL.json"
+          storage_endpoint="${BUNNY_STORAGE_API_ENDPOINT%/}"
+          feed_status="$(curl --silent --show-error \
+            --output /dev/null \
+            --write-out '%{http_code}' \
+            --header "AccessKey: $BUNNY_STORAGE_ACCESS_KEY" \
+            "$storage_endpoint/$BUNNY_STORAGE_ZONE_NAME/$feed_path")"
+
+          case "$feed_status" in
+            200)
+              vpk download http \
+                --url "https://plataforma.crefeed.com.br/auth-api/api/launcher/updates/$CHANNEL" \
+                --channel "$CHANNEL" \
+                --outputDir "$release_dir" \
+                --allowEmptyChannel
+              ;;
+            404)
+              echo "No previous release feed exists for $CHANNEL; packaging a full first release."
+              mkdir -p "$release_dir"
+              ;;
+            *)
+              echo "Could not check the previous $CHANNEL release feed (Bunny Storage HTTP $feed_status)." >&2
+              exit 1
+              ;;
+          esac
 
       - name: Package launcher release
         shell: bash
