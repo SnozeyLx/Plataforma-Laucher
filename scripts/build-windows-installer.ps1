@@ -1,5 +1,5 @@
 param(
-    [string]$Version = "1.1.1"
+    [string]$Version = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -10,6 +10,17 @@ $publishDirectory = Join-Path $repositoryRoot "artifacts\windows\publish"
 $releaseDirectory = Join-Path $repositoryRoot "artifacts\windows\release"
 $installerName = "Plataforma_laucher.exe"
 $outputInstaller = Join-Path $releaseDirectory $installerName
+
+if ([string]::IsNullOrWhiteSpace($Version)) {
+    [xml]$csprojXml = Get-Content $projectPath
+    $Version = ($csprojXml.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
+    if ([string]::IsNullOrWhiteSpace($Version)) {
+        throw "A versão não foi encontrada em '$projectPath'."
+    }
+}
+if ($Version -notmatch '^\d+\.\d+\.\d+$') {
+    throw "A versão deve estar no formato estável MAJOR.MINOR.PATCH; valor recebido: '$Version'."
+}
 
 $vpk = (Get-Command vpk -ErrorAction SilentlyContinue).Source
 if (-not $vpk) {

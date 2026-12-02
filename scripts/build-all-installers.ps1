@@ -15,8 +15,11 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     [xml]$csprojXml = Get-Content $projectPath
     $Version = ($csprojXml.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
     if ([string]::IsNullOrWhiteSpace($Version)) {
-        $Version = "1.1.1"
+        throw "A versão não foi encontrada em '$projectPath'."
     }
+}
+if ($Version -notmatch '^\d+\.\d+\.\d+$') {
+    throw "A versão deve estar no formato estável MAJOR.MINOR.PATCH; valor recebido: '$Version'."
 }
 $assetDir = Join-Path $repoRoot "src\Plataforma.Launcher\Assets"
 $icoPath = Join-Path $assetDir "on-fire-logo.ico"

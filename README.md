@@ -30,6 +30,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-windows-inst
 
 O arquivo `artifacts/windows/release/Plataforma_laucher.exe` instala por usuário e registra o protocolo `playlab://`. O primeiro instalador Velopack substitui a instalação antiga do Inno Setup; instalações antigas precisam ser removidas e instaladas novamente uma única vez para habilitar as atualizações automáticas. A build ainda não tem assinatura de código e o Windows pode exibir um aviso do SmartScreen.
 
+Os scripts de build usam por padrão a versão definida em `<Version>` no arquivo `Plataforma.Launcher.csproj`, evitando empacotar uma versão antiga. Para sobrescrever a versão em uma execução local, passe `-Version`, por exemplo `-Version 1.5.4`.
+
 ## Releases multiplataforma e atualizações
 
 O workflow `.github/workflows/release-launcher.yml` publica automaticamente após cada push em `main` e também pode ser iniciado manualmente pelo GitHub Actions. Ele gera Windows x64, macOS Intel, macOS Apple Silicon e Linux x64; a versão publicada é lida do elemento `<Version>` em `Plataforma.Launcher.csproj`. Incremente o patch para ajustes leves e mantenha a versão acima do último release publicado. No primeiro release de um canal, gera pacotes completos; nos releases seguintes, baixa o feed anterior para criar deltas. Ao abrir, o launcher valida a conexão com `/health` da Auth API e, quando instalado, consulta o canal do sistema antes de habilitar o login. Se uma atualização estiver disponível, baixa-a e reinicia para aplicá-la; se não conseguir confirmar conexão ou versão, mantém o login bloqueado e permite tentar novamente.
