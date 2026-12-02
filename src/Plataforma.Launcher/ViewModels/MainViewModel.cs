@@ -273,7 +273,7 @@ public partial class MainViewModel : ObservableObject
         {
             var version = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version;
             return version is null
-                ? "v1.1.1"
+                ? "v1.5.2"
                 : $"v{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
         }
     }
@@ -1868,8 +1868,8 @@ public partial class MainViewModel : ObservableObject
         StartupGateStatus = "Verificando atualizações...";
         try
         {
-            await CheckAndAutoUpdateAsync(CancellationToken.None);
-            if (!IsUpdatingLauncher)
+            var updateFound = await CheckAndAutoUpdateAsync(CancellationToken.None);
+            if (updateFound == false && !IsUpdatingLauncher)
             {
                 StatusMessage = $"Seu ON FIRE Launcher já está na versão mais recente ({LauncherVersionLabel}).";
             }
@@ -1907,27 +1907,63 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private async Task CheckAndAutoUpdateAsync(CancellationToken cancellationToken)
+    private async Task<bool?> CheckAndAutoUpdateAsync(CancellationToken cancellationToken)
     {
         if (!_updateService.IsInstalled)
         {
-            return;
+            return false;
         }
 
+        _availableUpdate = null;
+        IsLauncherUpdateAvailable = false;
         try
         {
             _availableUpdate = await _updateService.CheckForUpdatesAsync();
-            if (_availableUpdate is not null)
-            {
-                IsLauncherUpdateAvailable = true;
-                LauncherUpdateMessage =
-                    $"Atualização v{_availableUpdate.TargetFullRelease.Version} disponível (atual: {LauncherVersionLabel}).";
-                await DownloadAndApplyUpdateAsync();
-            }
         }
-        catch
+        catch (HttpRequestException exception)
         {
+            ReportUpdateCheckFailure(exception);
+            return null;
         }
+        catch (JsonException exception)
+        {
+            ReportUpdateCheckFailure(exception);
+            return null;
+        }
+        catch (IOException exception)
+        {
+            ReportUpdateCheckFailure(exception);
+            return null;
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            ReportUpdateCheckFailure(exception);
+            return null;
+        }
+        catch (TimeoutException exception)
+        {
+            ReportUpdateCheckFailure(exception);
+            return null;
+        }
+
+        if (_availableUpdate is null)
+        {
+            return false;
+        }
+
+        IsLauncherUpdateAvailable = true;
+        LauncherUpdateMessage =
+            $"Atualização v{_availableUpdate.TargetFullRelease.Version} disponível (atual: {LauncherVersionLabel}).";
+        await DownloadAndApplyUpdateAsync();
+        return true;
+    }
+
+    private void ReportUpdateCheckFailure(Exception exception)
+    {
+        const string message = "Não foi possível verificar atualizações do launcher.";
+        StatusMessage = string.IsNullOrWhiteSpace(exception.Message)
+            ? message
+            : $"{message} Detalhe: {exception.Message}";
     }
 
     public async Task HandleLaunchUriAsync(string launchUri, CancellationToken cancellationToken)

@@ -51,7 +51,6 @@ jobs:
       APP_EXECUTABLE: ${{ matrix.executable }}
       INSTALLER_PATTERN: ${{ matrix.installer_pattern }}
       INSTALLER_NAME: ${{ matrix.installer_name }}
-      RELEASE_VERSION: 1.${{ github.run_number }}.${{ github.run_attempt }}
       LAUNCHER_OBJECT_DIRECTORY: Plataform-Build
 
     steps:
@@ -62,6 +61,17 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+
+      - name: Read release version
+        shell: bash
+        run: |
+          release_version="$(dotnet msbuild src/Plataforma.Launcher/Plataforma.Launcher.csproj -getProperty:Version)"
+          if [[ ! "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Launcher version must be a stable three-part version; got: $release_version" >&2
+            exit 1
+          fi
+          echo "RELEASE_VERSION=$release_version" >> "$GITHUB_ENV"
+          echo "Publishing launcher version $release_version"
 
       - name: Install Velopack CLI
         shell: bash

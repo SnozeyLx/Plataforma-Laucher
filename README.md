@@ -32,7 +32,7 @@ O arquivo `artifacts/windows/release/Plataforma_laucher.exe` instala por usuári
 
 ## Releases multiplataforma e atualizações
 
-O workflow `.github/workflows/release-launcher.yml` publica automaticamente após cada push em `main` e também pode ser iniciado manualmente pelo GitHub Actions. Ele gera Windows x64, macOS Intel, macOS Apple Silicon e Linux x64; usa `1.<número da execução>.<tentativa>` como versão para permitir repetir releases com segurança. O launcher consulta o canal do sistema ao abrir, baixa atualizações (deltas quando disponíveis) em segundo plano e reinicia apenas o próprio launcher para aplicar a versão.
+O workflow `.github/workflows/release-launcher.yml` publica automaticamente após cada push em `main` e também pode ser iniciado manualmente pelo GitHub Actions. Ele gera Windows x64, macOS Intel, macOS Apple Silicon e Linux x64; a versão publicada é lida do elemento `<Version>` em `Plataforma.Launcher.csproj`. Incremente o patch para ajustes leves e mantenha a versão acima do último release publicado. O launcher consulta o canal do sistema ao abrir, baixa atualizações (deltas quando disponíveis) em segundo plano e reinicia apenas o próprio launcher para aplicar a versão.
 
 Configure estas variáveis do repositório em **Settings → Secrets and variables → Actions → Variables**:
 
