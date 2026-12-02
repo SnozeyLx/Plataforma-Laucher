@@ -194,12 +194,20 @@
                                    Foreground="#BAE6FD"/>
                     </Border>
 
+                    <Button IsVisible="{Binding IsStartupCheckFailed}"
+                            Classes="secondary"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Content="Verificar novamente"
+                            Command="{Binding RetryStartupChecksCommand}"/>
+
                     <Button Classes="primary"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
                             Padding="16,12"
                             Content="Entrar na ON FIRE"
                             IsDefault="True"
+                            IsEnabled="{Binding IsStartupReady}"
                             Command="{Binding LoginCommand}"/>
 
                     <TextBlock Text="Cadastro e checkout web permanecem disponíveis em plataforma.crefeed.com.br"

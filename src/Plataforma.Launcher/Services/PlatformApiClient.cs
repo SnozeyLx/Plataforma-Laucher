@@ -51,6 +51,15 @@ public sealed class PlatformApiClient(HttpClient httpClient)
             new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
     }
 
+    public async Task CheckConnectivityAsync(CancellationToken cancellationToken)
+    {
+        using var response = await _httpClient.GetAsync(
+            "health",
+            HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
     public async Task<string> ForgotPasswordAsync(string email, CancellationToken cancellationToken)
     {
         var response = await _httpClient.PostAsJsonAsync(

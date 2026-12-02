@@ -191,6 +191,12 @@ public partial class MainViewModel : ObservableObject
     private bool isStartupUpdateGateVisible;
 
     [ObservableProperty]
+    private bool isStartupReady;
+
+    [ObservableProperty]
+    private bool isStartupCheckFailed;
+
+    [ObservableProperty]
     private string startupGateTitle = "ON FIRE Launcher";
 
     [ObservableProperty]
@@ -494,22 +500,25 @@ public partial class MainViewModel : ObservableObject
         ErrorMessage = string.Empty;
         StatusMessage = string.Empty;
 
+        if (!IsStartupReady)
+        {
+            ErrorMessage = "Verifique a conexão e as atualizações antes de entrar.";
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(Email) || string.IsNullOrWhiteSpace(Password))
         {
             ErrorMessage = "Informe seu e-mail e senha para entrar.";
             return;
         }
 
-        IsBusy = false;
+        IsBusy = true;
         IsStartupUpdateGateVisible = true;
         StartupGateTitle = "ON FIRE Launcher";
-        StartupGateStatus = "Verificando atualizações...";
+        StartupGateStatus = "Autenticando na ON FIRE...";
 
         try
         {
-            await CheckAndAutoUpdateAsync(CancellationToken.None);
-
-            StartupGateStatus = "Autenticando na ON FIRE...";
             await _apiClient.LoginAsync(Email, Password, CancellationToken.None);
             Password = string.Empty;
             PersistLauncherSettings();
@@ -1883,20 +1892,55 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    public async Task CheckForLauncherUpdatesAsync(CancellationToken cancellationToken)
-    {
-        if (!_updateService.IsInstalled)
-        {
-            return;
-        }
+    [RelayCommand]
+    private Task RetryStartupChecksAsync() =>
+        RunStartupChecksAsync(CancellationToken.None);
 
+    public async Task RunStartupChecksAsync(CancellationToken cancellationToken)
+    {
+        IsStartupReady = false;
+        IsStartupCheckFailed = false;
+        ErrorMessage = string.Empty;
         IsStartupUpdateGateVisible = true;
         StartupGateTitle = "ON FIRE Launcher";
-        StartupGateStatus = "Verificando atualizações...";
+        StartupGateStatus = "Verificando conexão com a plataforma...";
 
         try
         {
-            await CheckAndAutoUpdateAsync(cancellationToken);
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(10));
+            await _apiClient.CheckConnectivityAsync(timeoutCts.Token);
+
+            if (_updateService.IsInstalled)
+            {
+                StartupGateStatus = "Verificando atualizações do launcher...";
+                var updateFound = await CheckAndAutoUpdateAsync(timeoutCts.Token);
+                if (updateFound is null)
+                {
+                    IsStartupCheckFailed = true;
+                    ErrorMessage = "Não foi possível confirmar se o launcher está atualizado. Tente novamente.";
+                    return;
+                }
+
+                if (updateFound.Value && !IsUpdatingLauncher)
+                {
+                    IsStartupCheckFailed = true;
+                    ErrorMessage = LauncherUpdateMessage;
+                    return;
+                }
+            }
+
+            IsStartupReady = true;
+        }
+        catch (HttpRequestException exception)
+        {
+            IsStartupCheckFailed = true;
+            ErrorMessage = $"Não foi possível conectar à plataforma ON FIRE. Verifique sua internet e tente novamente. {exception.Message}";
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            IsStartupCheckFailed = true;
+            ErrorMessage = "A conexão com a plataforma expirou. Verifique sua internet e tente novamente.";
         }
         finally
         {

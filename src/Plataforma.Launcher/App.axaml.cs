@@ -200,7 +200,7 @@ public partial class App : Application
                 });
 
             mainWindow.Opened += (_, _) =>
-                _ = viewModel.CheckForLauncherUpdatesAsync(CancellationToken.None);
+                _ = viewModel.RunStartupChecksAsync(CancellationToken.None);
 
             mainWindow.Closing += (_, e) =>
             {
