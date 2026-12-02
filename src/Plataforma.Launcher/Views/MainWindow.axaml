@@ -1381,7 +1381,7 @@
                                              PlaceholderText="Enviar mensagem para amigo..."
                                              MaxLength="2000"
                                              KeyDown="OnChatInputKeyDown"
-                                             Text="{Binding ChatDraftText}"/>
+                                             Text="{Binding ChatDraftText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                                     <TextBlock Grid.Column="1"
                                                Margin="10,0"
                                                VerticalAlignment="Center"
@@ -1795,7 +1795,7 @@
                                     </ItemsControl>
                                 </ScrollViewer>
                                 <Grid ColumnDefinitions="*,Auto">
-                                    <TextBox Classes="input" Padding="8,6" FontSize="11" MaxLength="2000" PlaceholderText="Mensagem..." KeyDown="OnChatInputKeyDown" Text="{Binding ChatDraftText}"/>
+                                    <TextBox Classes="input" Padding="8,6" FontSize="11" MaxLength="2000" PlaceholderText="Mensagem..." KeyDown="OnChatInputKeyDown" Text="{Binding ChatDraftText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                                     <Button Grid.Column="1" Margin="6,0,0,0" Classes="primary" Padding="10,6" Content="▶" Command="{Binding SendChatMessageCommand}"/>
                                 </Grid>
                                 <TextBlock Text="Convites de partida ocorrem dentro do jogo." FontSize="9" Foreground="#64748B"/>

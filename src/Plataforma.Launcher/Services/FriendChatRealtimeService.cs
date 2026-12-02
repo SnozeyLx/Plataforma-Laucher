@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Plataforma.Launcher.Models;
 
@@ -34,6 +35,7 @@ public sealed class FriendChatRealtimeService : IAsyncDisposable
         _connection = new HubConnectionBuilder()
             .WithUrl(hubUri, options =>
             {
+                options.Transports = HttpTransportType.LongPolling;
                 options.AccessTokenProvider = () => Task.FromResult(_tokenProvider?.Invoke());
             })
             .WithAutomaticReconnect()
