@@ -30,7 +30,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-windows-inst
 
 O arquivo `artifacts/windows/release/Plataforma_laucher.exe` instala por usuário e registra o protocolo `playlab://`. O primeiro instalador Velopack substitui a instalação antiga do Inno Setup; instalações antigas precisam ser removidas e instaladas novamente uma única vez para habilitar as atualizações automáticas. A build ainda não tem assinatura de código e o Windows pode exibir um aviso do SmartScreen.
 
-Os scripts de build usam por padrão a versão definida em `<Version>` no arquivo `Plataforma.Launcher.csproj`, evitando empacotar uma versão antiga. Para sobrescrever a versão em uma execução local, passe `-Version`, por exemplo `-Version 1.5.5`.
+Os scripts de build usam por padrão a versão definida em `<Version>` no arquivo `Plataforma.Launcher.csproj`, evitando empacotar uma versão antiga. Para sobrescrever a versão em uma execução local, passe `-Version`, por exemplo `-Version 1.5.6`.
 
 ## Releases multiplataforma e atualizações
 

@@ -174,7 +174,28 @@ public sealed record PlatformAchievementResponse(
     int Points,
     long TargetProgress,
     long ProgressCurrent,
-    DateTimeOffset? CompletedAtUtc);
+    DateTimeOffset? CompletedAtUtc,
+    double GlobalUnlockPercent = 0);
+
+public sealed record GameAchievementResponse(
+    string Code,
+    string Name,
+    string? Description,
+    int Points,
+    long TargetProgress,
+    long ProgressCurrent,
+    DateTimeOffset? CompletedAtUtc,
+    double GlobalUnlockPercent);
+
+public sealed record GameAchievementGroupResponse(
+    Guid GameId,
+    string Slug,
+    string Name,
+    string? IconUrl,
+    string? BannerUrl,
+    int TotalCount,
+    int UnlockedCount,
+    IReadOnlyList<GameAchievementResponse> Achievements);
 
 public sealed record NotificationResponse(
     Guid Id,

@@ -239,6 +239,12 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string selectedSettingsSubTab = "Perfil";
 
+    [ObservableProperty]
+    private string selectedAchievementsTab = "Plataforma";
+
+    [ObservableProperty]
+    private GameAchievementGroupViewModel? selectedAchievementGame;
+
     public ObservableCollection<LibraryGameViewModel> Games { get; } = [];
     public ObservableCollection<LibraryGameViewModel> FilteredGames { get; } = [];
     public ObservableCollection<LibraryGameViewModel> QuickLaunchGames { get; } = [];
@@ -246,6 +252,7 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<StoreItemViewModel> StoreItems { get; } = [];
     public ObservableCollection<DownloadQueueItemViewModel> DownloadQueue { get; } = [];
     public ObservableCollection<PlatformAchievementViewModel> PlatformAchievements { get; } = [];
+    public ObservableCollection<GameAchievementGroupViewModel> GameAchievementGroups { get; } = [];
     public ObservableCollection<SessionDeviceViewModel> ActiveSessions { get; } = [];
     public ObservableCollection<NotificationItemViewModel> Notifications { get; } = [];
     public ObservableCollection<SocialFriendViewModel> Friends { get; } = [];
@@ -293,6 +300,22 @@ public partial class MainViewModel : ObservableObject
     public bool IsCommunitySection => ActiveSection == "Community";
     public bool IsWalletSection => ActiveSection == "Wallet";
     public bool IsProfileSettingsSection => ActiveSection == "ProfileSettings";
+    public bool IsAchievementsSection => ActiveSection == "Achievements";
+
+    public bool IsAchievementsTabPlatform => SelectedAchievementsTab == "Plataforma";
+    public bool IsAchievementsTabGames => SelectedAchievementsTab == "Jogos";
+    public bool HasGameAchievements => GameAchievementGroups.Count > 0;
+    public bool HasNoGameAchievements => GameAchievementGroups.Count == 0;
+    public bool HasSelectedAchievementGame => SelectedAchievementGame is not null;
+
+    public int PlatformAchievementsUnlocked => PlatformAchievements.Count(a => a.IsCompleted);
+    public double PlatformAchievementsPercent => PlatformAchievements.Count == 0
+        ? 0
+        : PlatformAchievementsUnlocked * 100.0 / PlatformAchievements.Count;
+    public string PlatformAchievementsSummary =>
+        $"Você desbloqueou {PlatformAchievementsUnlocked} de {PlatformAchievements.Count} ({Math.Round(PlatformAchievementsPercent)}%) · " +
+        $"{PlatformAchievements.Where(a => a.IsCompleted).Sum(a => a.Points)} XP";
+    public string GamesAchievementsTabLabel => $"Conquistas dos Jogos ({GameAchievementGroups.Count})";
 
     public bool IsLibraryTabAll => SelectedLibraryTab == "Todos";
     public bool IsLibraryTabInstalled => SelectedLibraryTab == "Instalados";
@@ -437,6 +460,22 @@ public partial class MainViewModel : ObservableObject
         IsStudioDetailOpen = false;
         IsGameDetailModalOpen = false;
         ErrorMessage = string.Empty;
+        if (section == "Achievements" && IsAuthenticated)
+        {
+            _ = LoadPlatformAchievementsAsync();
+            _ = LoadGameAchievementsAsync();
+        }
+    }
+
+    [RelayCommand]
+    private void SetAchievementsTab(string tab)
+    {
+        if (string.IsNullOrWhiteSpace(tab))
+        {
+            return;
+        }
+
+        SelectedAchievementsTab = tab;
     }
 
     [RelayCommand]
@@ -2050,7 +2089,7 @@ public partial class MainViewModel : ObservableObject
         var storeTask = LoadStoreGamesAsync();
         var notificationsTask = LoadNotificationsAsync(cancellationToken);
         var socialTask = LoadSocialStateAsync(cancellationToken);
-        var achievementsTask = LoadPlatformAchievementsAsync();
+        var achievementsTask = Task.WhenAll(LoadPlatformAchievementsAsync(), LoadGameAchievementsAsync());
         var sessionsTask = LoadSessionsAsync();
 
         var profile = await profileTask;
@@ -2172,9 +2211,68 @@ public partial class MainViewModel : ObservableObject
                     Points = item.Points,
                     ProgressCurrent = item.ProgressCurrent,
                     TargetProgress = item.TargetProgress,
-                    IsCompleted = item.CompletedAtUtc.HasValue
+                    IsCompleted = item.CompletedAtUtc.HasValue,
+                    CompletedAtUtc = item.CompletedAtUtc,
+                    GlobalUnlockPercent = item.GlobalUnlockPercent,
+                    IconGlyph = PlatformAchievementViewModel.GlyphFor(item.BadgeIconKey)
                 });
             }
+
+            OnPropertyChanged(nameof(PlatformAchievementsUnlocked));
+            OnPropertyChanged(nameof(PlatformAchievementsPercent));
+            OnPropertyChanged(nameof(PlatformAchievementsSummary));
+        }
+        catch
+        {
+        }
+    }
+
+    private async Task LoadGameAchievementsAsync()
+    {
+        if (!IsAuthenticated)
+        {
+            return;
+        }
+
+        try
+        {
+            var groups = await _apiClient.GetGameAchievementsAsync(CancellationToken.None);
+            var previousSlug = SelectedAchievementGame?.Slug;
+            GameAchievementGroups.Clear();
+            foreach (var group in groups)
+            {
+                var vm = new GameAchievementGroupViewModel
+                {
+                    Slug = group.Slug,
+                    Name = group.Name,
+                    UnlockedCount = group.UnlockedCount,
+                    TotalCount = group.TotalCount
+                };
+                foreach (var item in group.Achievements)
+                {
+                    vm.Achievements.Add(new PlatformAchievementViewModel
+                    {
+                        Code = item.Code,
+                        Name = item.Name,
+                        Description = item.Description ?? string.Empty,
+                        Points = item.Points,
+                        ProgressCurrent = item.ProgressCurrent,
+                        TargetProgress = item.TargetProgress,
+                        IsCompleted = item.CompletedAtUtc.HasValue,
+                        CompletedAtUtc = item.CompletedAtUtc,
+                        GlobalUnlockPercent = item.GlobalUnlockPercent,
+                        IconGlyph = "🏆"
+                    });
+                }
+
+                GameAchievementGroups.Add(vm);
+            }
+
+            SelectedAchievementGame = GameAchievementGroups.FirstOrDefault(g => g.Slug == previousSlug)
+                ?? GameAchievementGroups.FirstOrDefault();
+            OnPropertyChanged(nameof(HasGameAchievements));
+            OnPropertyChanged(nameof(HasNoGameAchievements));
+            OnPropertyChanged(nameof(GamesAchievementsTabLabel));
         }
         catch
         {
@@ -2652,7 +2750,17 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsCommunitySection));
         OnPropertyChanged(nameof(IsWalletSection));
         OnPropertyChanged(nameof(IsProfileSettingsSection));
+        OnPropertyChanged(nameof(IsAchievementsSection));
     }
+
+    partial void OnSelectedAchievementsTabChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsAchievementsTabPlatform));
+        OnPropertyChanged(nameof(IsAchievementsTabGames));
+    }
+
+    partial void OnSelectedAchievementGameChanged(GameAchievementGroupViewModel? value) =>
+        OnPropertyChanged(nameof(HasSelectedAchievementGame));
 
     partial void OnSelectedLibraryTabChanged(string value)
     {

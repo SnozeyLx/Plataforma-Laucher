@@ -231,6 +231,68 @@ public partial class PlatformAchievementViewModel : ObservableObject
     public double ProgressPercent =>
         TargetProgress <= 0 ? 100 : Math.Clamp((double)ProgressCurrent / TargetProgress * 100.0, 0, 100);
 
+    [ObservableProperty]
+    private DateTimeOffset? completedAtUtc;
+
+    [ObservableProperty]
+    private double globalUnlockPercent;
+
+    [ObservableProperty]
+    private string iconGlyph = "🏆";
+
     public string ProgressLabel =>
         IsCompleted ? $"Concluída (+{Points} XP)" : $"{ProgressCurrent}/{TargetProgress} · +{Points} XP";
+
+    public bool IsLocked => !IsCompleted;
+
+    public bool ShowProgress => !IsCompleted && TargetProgress > 1;
+
+    public bool IsRare => GlobalUnlockPercent > 0 && GlobalUnlockPercent < 10;
+
+    public double CardOpacity => IsCompleted ? 1.0 : 0.62;
+
+    public string PointsLabel => $"+{Points} XP";
+
+    public string ProgressCountLabel => $"{ProgressCurrent} / {TargetProgress}";
+
+    public string UnlockLabel => IsCompleted && CompletedAtUtc.HasValue
+        ? $"Desbloqueada em {CompletedAtUtc.Value.ToLocalTime():dd/MM/yyyy HH:mm}"
+        : "Bloqueada";
+
+    public string RarityLabel =>
+        $"{GlobalUnlockPercent.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"))}% dos jogadores";
+
+    public static string GlyphFor(string? badgeKey) => (badgeKey ?? string.Empty).ToLowerInvariant() switch
+    {
+        "ember" => "🔥",
+        "spark" => "✨",
+        "friends" => "🤝",
+        "web" or "webgl" => "🌐",
+        "collector" => "💎",
+        "star" => "⭐",
+        _ => "🏆"
+    };
+}
+
+public partial class GameAchievementGroupViewModel : ObservableObject
+{
+    [ObservableProperty]
+    private string slug = string.Empty;
+
+    [ObservableProperty]
+    private string name = string.Empty;
+
+    [ObservableProperty]
+    private int unlockedCount;
+
+    [ObservableProperty]
+    private int totalCount;
+
+    public System.Collections.ObjectModel.ObservableCollection<PlatformAchievementViewModel> Achievements { get; } = [];
+
+    public double ProgressPercent => TotalCount <= 0 ? 0 : UnlockedCount * 100.0 / TotalCount;
+
+    public string SummaryLabel => $"{UnlockedCount} de {TotalCount} · {Math.Round(ProgressPercent)}%";
+
+    public string Initial => string.IsNullOrWhiteSpace(Name) ? "?" : Name[..1].ToUpperInvariant();
 }

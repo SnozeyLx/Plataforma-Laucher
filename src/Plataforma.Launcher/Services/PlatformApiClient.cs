@@ -345,6 +345,18 @@ public sealed class PlatformApiClient(HttpClient httpClient)
             cancellationToken) ?? [];
     }
 
+    public async Task<IReadOnlyList<GameAchievementGroupResponse>> GetGameAchievementsAsync(
+        CancellationToken cancellationToken)
+    {
+        EnsureAuthenticated();
+        var response = await _httpClient.GetAsync("api/game-achievements", cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível carregar as conquistas dos jogos.", cancellationToken);
+
+        return await response.Content.ReadFromJsonAsync<IReadOnlyList<GameAchievementGroupResponse>>(
+            JsonOptions,
+            cancellationToken) ?? [];
+    }
+
     public async Task<NotificationFeedResponse> GetNotificationsAsync(
         int limit,
         CancellationToken cancellationToken)
