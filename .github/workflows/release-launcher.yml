@@ -33,12 +33,14 @@ jobs:
             executable: Plataforma.Launcher
             installer_pattern: "*-Setup.pkg"
             installer_name: Plataforma_laucher_macos_x64.pkg
+            portable_name: Plataforma_laucher_macos_x64.app.zip
           - runner: macos-15
             runtime: osx-arm64
             channel: osx-arm64
             executable: Plataforma.Launcher
             installer_pattern: "*-Setup.pkg"
             installer_name: Plataforma_laucher_macos_arm64.pkg
+            portable_name: Plataforma_laucher_macos_arm64.app.zip
           - runner: ubuntu-latest
             runtime: linux-x64
             channel: linux-x64
@@ -51,6 +53,8 @@ jobs:
       APP_EXECUTABLE: ${{ matrix.executable }}
       INSTALLER_PATTERN: ${{ matrix.installer_pattern }}
       INSTALLER_NAME: ${{ matrix.installer_name }}
+      # macOS only: the zipped .app (Velopack portable package), served by the platform as *.app.zip.
+      PORTABLE_NAME: ${{ matrix.portable_name }}
       LAUNCHER_OBJECT_DIRECTORY: Plataform-Build
 
     steps:
@@ -210,6 +214,14 @@ jobs:
             exit 1
           fi
           upload_file "$installer_path" "$LAUNCHER_OBJECT_DIRECTORY/$INSTALLER_NAME"
+          if [[ -n "${PORTABLE_NAME:-}" ]]; then
+            portable_source="$(find "$release_dir" -maxdepth 1 -type f -name "*-Portable.zip" -print -quit)"
+            if [[ -z "$portable_source" ]]; then
+              echo "Velopack did not produce the portable app zip (*-Portable.zip)." >&2
+              exit 1
+            fi
+            upload_file "$portable_source" "$LAUNCHER_OBJECT_DIRECTORY/$PORTABLE_NAME"
+          fi
           upload_file "$feed" "$update_directory/$(basename "$feed")"
 
           purge_url() {
@@ -224,4 +236,7 @@ jobs:
           }
 
           purge_url "$cdn_base_url/$LAUNCHER_OBJECT_DIRECTORY/$INSTALLER_NAME"
+          if [[ -n "${PORTABLE_NAME:-}" ]]; then
+            purge_url "$cdn_base_url/$LAUNCHER_OBJECT_DIRECTORY/$PORTABLE_NAME"
+          fi
           purge_url "$cdn_base_url/$update_directory/$(basename "$feed")"
