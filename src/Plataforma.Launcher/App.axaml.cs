@@ -49,6 +49,7 @@ public partial class App : Application
                 baseAddress.AbsoluteUri.EndsWith("/", StringComparison.Ordinal)
                     ? baseAddress.AbsoluteUri
                     : baseAddress.AbsoluteUri + "/");
+            PlatformLinks.Configure(apiBaseAddress);
             var httpClient = new HttpClient { BaseAddress = apiBaseAddress };
             var downloadHttpClient = new HttpClient
             {

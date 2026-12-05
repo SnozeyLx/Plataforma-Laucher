@@ -1,0 +1,449 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Plataforma.Launcher.ViewModels"
+             xmlns:controls="using:Plataforma.Launcher.Controls"
+             x:Class="Plataforma.Launcher.Views.GameDetailView"
+             x:DataType="vm:GameDetailViewModel"
+             x:CompileBindings="False">
+    <!-- DataContext: GameDetailViewModel. Buying, wishlist and library actions live on the window's MainViewModel. -->
+    <ScrollViewer Padding="24,20">
+        <StackPanel Spacing="20">
+            <Button Classes="secondary"
+                    HorizontalAlignment="Left"
+                    Content="← Voltar para a loja"
+                    Command="{Binding $parent[Window].DataContext.CloseGameDetailCommand}"/>
+
+            <!-- Header banner -->
+            <Border Height="250" CornerRadius="16" ClipToBounds="True" BorderBrush="#1F2937" BorderThickness="1">
+                <Grid>
+                    <Border Background="{Binding Game.AccentHex}" Opacity="0.3"/>
+                    <TextBlock Text="{Binding Game.CoverInitial}"
+                               FontSize="120"
+                               FontWeight="Black"
+                               Foreground="#F8FAFC"
+                               Opacity="0.15"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Center"
+                               Margin="0,0,48,0"/>
+                    <controls:RemoteImage Url="{Binding Game.ArtUrl}"/>
+                    <Border>
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                                <GradientStop Color="#000A0E17" Offset="0"/>
+                                <GradientStop Color="#990A0E17" Offset="0.5"/>
+                                <GradientStop Color="#F50A0E17" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                    <StackPanel Margin="28,0,28,24" VerticalAlignment="Bottom" Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Border Classes="tag" IsVisible="{Binding Game.Category, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <TextBlock Text="{Binding Game.Category}"/>
+                            </Border>
+                            <Border Classes="tag" IsVisible="{Binding Game.PlatformsText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                <TextBlock Text="{Binding Game.PlatformsText}"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="{Binding Game.Title}" FontSize="34" FontWeight="Black" Foreground="#F8FAFC" TextWrapping="Wrap"/>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Classes="ghost"
+                                    Padding="0"
+                                    IsVisible="{Binding Game.HasStudioSlug}"
+                                    Command="{Binding $parent[Window].DataContext.OpenStudioCommand}"
+                                    CommandParameter="{Binding Game.StudioSlug}">
+                                <TextBlock Text="{Binding Game.StudioName}" FontSize="13" FontWeight="SemiBold" Foreground="#FBBF24"/>
+                            </Button>
+                            <TextBlock Text="{Binding Game.Tagline}"
+                                       FontSize="13"
+                                       Foreground="#CBD5E1"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid ColumnDefinitions="*,340">
+                <!-- ======================= LEFT COLUMN ======================= -->
+                <StackPanel Grid.Column="0" Margin="0,0,20,0" Spacing="20">
+                    <!-- Gallery -->
+                    <StackPanel Spacing="10">
+                        <Border Height="360" CornerRadius="12" ClipToBounds="True" Background="#111827" BorderBrush="#1F2937" BorderThickness="1">
+                            <Grid>
+                                <TextBlock Text="{Binding Game.CoverInitial}"
+                                           FontSize="80"
+                                           FontWeight="Black"
+                                           Foreground="#1F2937"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"/>
+                                <controls:RemoteImage Url="{Binding MainMediaUrl}"/>
+                            </Grid>
+                        </Border>
+                        <ScrollViewer IsVisible="{Binding HasManyScreenshots}"
+                                      HorizontalScrollBarVisibility="Auto"
+                                      VerticalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Screenshots}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="8"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Classes="tile"
+                                                Width="128"
+                                                Height="72"
+                                                Command="{Binding $parent[UserControl].DataContext.SelectScreenshotCommand}"
+                                                CommandParameter="{Binding}">
+                                            <Border CornerRadius="12" ClipToBounds="True">
+                                                <controls:RemoteImage Url="{Binding}"/>
+                                            </Border>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+
+                    <!-- About -->
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="overline" Text="SOBRE O JOGO"/>
+                            <TextBlock Text="{Binding Game.Description}" TextWrapping="Wrap" FontSize="13" LineHeight="21" Foreground="#E2E8F0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Patch notes -->
+                    <Border Classes="card" IsVisible="{Binding HasChangelog}">
+                        <StackPanel Spacing="14">
+                            <TextBlock Classes="overline" Text="NOVIDADES E ATUALIZAÇÕES"/>
+                            <ItemsControl ItemsSource="{Binding Changelog}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,14">
+                                            <Border Width="10" Height="10" CornerRadius="5" Background="#38BDF8" VerticalAlignment="Top" Margin="0,5,12,0"/>
+                                            <StackPanel Grid.Column="1" Spacing="4">
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <TextBlock Text="{Binding Version}" FontSize="14" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                    <TextBlock Text="{Binding DateText}" FontSize="12" Foreground="#64748B" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                                <ItemsControl ItemsSource="{Binding Highlights}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" FontSize="12" Foreground="#CBD5E1" Margin="0,1"/>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Reviews -->
+                    <Border Classes="card">
+                        <StackPanel Spacing="16">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Classes="overline" Text="AVALIAÇÕES"/>
+                                    <TextBlock Text="{Binding SummaryLabel}" FontSize="20" FontWeight="Black" Foreground="{Binding SummaryColor}"/>
+                                    <TextBlock Text="{Binding SummaryDetail}" Classes="muted"/>
+                                </StackPanel>
+                                <ProgressBar Grid.Column="1"
+                                             IsVisible="{Binding HasReviews}"
+                                             Width="180"
+                                             Height="8"
+                                             VerticalAlignment="Center"
+                                             Minimum="0"
+                                             Maximum="100"
+                                             Value="{Binding PositiveBarValue}"
+                                             Foreground="#38BDF8"
+                                             Background="#3B1C24"/>
+                            </Grid>
+
+                            <!-- Viewer's own review -->
+                            <Border Classes="inset" IsVisible="{Binding ShowViewerReview}" BorderBrush="#38BDF8">
+                                <StackPanel Spacing="8">
+                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <TextBlock Text="SUA AVALIAÇÃO" Classes="overline" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding ViewerReview.VerdictText}" FontWeight="Bold" Foreground="{Binding ViewerReview.VerdictColor}"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Classes="ghost" Padding="8,3" FontSize="12" Content="Editar" Command="{Binding EditReviewCommand}"/>
+                                        <Button Grid.Column="2" Classes="ghost" Padding="8,3" FontSize="12" Foreground="#F87171" Content="Remover" Command="{Binding DeleteReviewCommand}"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding ViewerReview.Body}" TextWrapping="Wrap" FontSize="13" Foreground="#E2E8F0"/>
+                                    <TextBlock Text="{Binding ViewerReview.MetaText}" FontSize="11" Foreground="#64748B"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Editor -->
+                            <Border Classes="inset" IsVisible="{Binding ShowReviewEditor}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="Você recomenda este jogo?" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Classes="pill"
+                                                Classes.active="{Binding IsDraftYes}"
+                                                Content="👍  Sim, recomendo"
+                                                Command="{Binding SetDraftRecommendedCommand}"
+                                                CommandParameter="yes"/>
+                                        <Button Classes="pill"
+                                                Classes.active="{Binding IsDraftNo}"
+                                                Content="👎  Não recomendo"
+                                                Command="{Binding SetDraftRecommendedCommand}"
+                                                CommandParameter="no"/>
+                                    </StackPanel>
+                                    <TextBox Classes="input"
+                                             AcceptsReturn="True"
+                                             TextWrapping="Wrap"
+                                             Height="110"
+                                             MaxLength="4000"
+                                             PlaceholderText="Conte o que você achou: jogabilidade, desempenho, diversão... (mínimo 10 caracteres)"
+                                             Text="{Binding DraftBody}"/>
+                                    <Grid ColumnDefinitions="*,Auto,Auto">
+                                        <TextBlock Text="{Binding DraftCounter}" FontSize="11" Foreground="#64748B" VerticalAlignment="Center"/>
+                                        <Button Grid.Column="1"
+                                                Classes="ghost"
+                                                Margin="0,0,8,0"
+                                                IsVisible="{Binding IsEditingReview}"
+                                                Content="Cancelar"
+                                                Command="{Binding CancelEditReviewCommand}"/>
+                                        <Button Grid.Column="2"
+                                                Classes="sky"
+                                                IsEnabled="{Binding CanSubmitReview}"
+                                                Content="{Binding SubmitReviewText}"
+                                                Command="{Binding SubmitReviewCommand}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Classes="inset" IsVisible="{Binding ShowReviewHint}">
+                                <TextBlock Text="{Binding ReviewHint}" Classes="muted"/>
+                            </Border>
+
+                            <!-- Filters + list -->
+                            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasReviews}">
+                                <Button Classes="pill" Classes.active="{Binding IsFilterAll}" Content="Todas" Command="{Binding SetReviewFilterCommand}" CommandParameter="all"/>
+                                <Button Classes="pill" Classes.active="{Binding IsFilterPositive}" Content="Positivas" Command="{Binding SetReviewFilterCommand}" CommandParameter="positive"/>
+                                <Button Classes="pill" Classes.active="{Binding IsFilterNegative}" Content="Negativas" Command="{Binding SetReviewFilterCommand}" CommandParameter="negative"/>
+                            </StackPanel>
+
+                            <ItemsControl ItemsSource="{Binding Reviews}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="#1F2937" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,0,0,14">
+                                            <Grid ColumnDefinitions="Auto,*">
+                                                <Border Width="38" Height="38" CornerRadius="19" ClipToBounds="True" Background="{Binding AvatarHex}" VerticalAlignment="Top">
+                                                    <Image Source="{Binding AvatarBitmap}" Stretch="UniformToFill"/>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="4">
+                                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                                        <TextBlock Text="{Binding PlayerName}" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                        <TextBlock Text="{Binding VerdictText}" FontSize="12" FontWeight="SemiBold" Foreground="{Binding VerdictColor}"/>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding MetaText}" FontSize="11" Foreground="#64748B"/>
+                                                    <TextBlock Text="{Binding Body}" TextWrapping="Wrap" FontSize="13" Foreground="#E2E8F0" Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock IsVisible="{Binding HasNoReviewItems}"
+                                       Classes="muted"
+                                       Text="Nenhuma avaliação para mostrar com este filtro."/>
+                            <Button IsVisible="{Binding HasMoreReviews}"
+                                    Classes="secondary"
+                                    HorizontalAlignment="Center"
+                                    Content="Carregar mais avaliações"
+                                    Command="{Binding LoadMoreReviewsCommand}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Comments -->
+                    <Border Classes="card">
+                        <StackPanel Spacing="14">
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="overline" Text="COMENTÁRIOS"/>
+                                <TextBlock Text="{Binding CommentsHeader}" FontSize="16" FontWeight="Bold" Foreground="#F8FAFC"/>
+                            </StackPanel>
+
+                            <StackPanel Spacing="8" IsVisible="{Binding IsAuthenticated}">
+                                <TextBox Classes="input"
+                                         AcceptsReturn="True"
+                                         TextWrapping="Wrap"
+                                         Height="76"
+                                         MaxLength="1000"
+                                         PlaceholderText="Escreva um comentário para a comunidade..."
+                                         Text="{Binding CommentDraft}"/>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="{Binding CommentCounter}" FontSize="11" Foreground="#64748B" VerticalAlignment="Center"/>
+                                    <Button Grid.Column="1"
+                                            Classes="sky"
+                                            Padding="14,7"
+                                            IsEnabled="{Binding CanPostComment}"
+                                            Content="Publicar"
+                                            Command="{Binding PostCommentCommand}"/>
+                                </Grid>
+                            </StackPanel>
+
+                            <ItemsControl ItemsSource="{Binding Comments}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="#1F2937" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,0,0,12">
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <Border Width="34" Height="34" CornerRadius="17" ClipToBounds="True" Background="{Binding AvatarHex}" VerticalAlignment="Top">
+                                                    <Image Source="{Binding AvatarBitmap}" Stretch="UniformToFill"/>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="3">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <TextBlock Text="{Binding PlayerName}" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                        <Border Classes="tag" IsVisible="{Binding AuthorOwnsGame}" Padding="6,1">
+                                                            <TextBlock Text="Tem o jogo" FontSize="10"/>
+                                                        </Border>
+                                                        <TextBlock Text="{Binding DateText}" FontSize="11" Foreground="#64748B" VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Body}" TextWrapping="Wrap" FontSize="13" Foreground="#E2E8F0"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="2"
+                                                        Classes="ghost"
+                                                        Padding="6,2"
+                                                        FontSize="11"
+                                                        Foreground="#F87171"
+                                                        VerticalAlignment="Top"
+                                                        IsVisible="{Binding CanDelete}"
+                                                        Content="Remover"
+                                                        Command="{Binding $parent[UserControl].DataContext.DeleteCommentCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock IsVisible="{Binding HasNoComments}"
+                                       Classes="muted"
+                                       Text="Ainda não há comentários. Comece a conversa!"/>
+                            <Button IsVisible="{Binding HasMoreComments}"
+                                    Classes="secondary"
+                                    HorizontalAlignment="Center"
+                                    Content="Carregar mais comentários"
+                                    Command="{Binding LoadMoreCommentsCommand}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ======================= RIGHT COLUMN: PURCHASE ======================= -->
+                <StackPanel Grid.Column="1" Spacing="16">
+                    <Border Classes="card" Padding="20">
+                        <StackPanel Spacing="14">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Border Classes="discount" IsVisible="{Binding Game.HasOriginalPrice}">
+                                    <TextBlock Text="{Binding Game.Discount}" FontSize="13"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Classes="strike" IsVisible="{Binding Game.HasOriginalPrice}" Text="{Binding Game.OriginalPrice}"/>
+                                    <TextBlock Text="{Binding Game.Price}" FontSize="26" FontWeight="Black" Foreground="#F8FAFC"/>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <Button IsVisible="{Binding Game.CanBuy}"
+                                    Classes="primary"
+                                    Padding="16,12"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    Content="{Binding Game.BuyButtonText}"
+                                    Command="{Binding $parent[Window].DataContext.OpenCheckoutCommand}"
+                                    CommandParameter="{Binding Game}"/>
+                            <Button IsVisible="{Binding Game.CanAcquireFree}"
+                                    Classes="primary"
+                                    Padding="16,12"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    Content="Adquirir grátis (R$ 0,00)"
+                                    Command="{Binding $parent[Window].DataContext.AcquireFreeGameCommand}"
+                                    CommandParameter="{Binding Game}"/>
+                            <StackPanel IsVisible="{Binding Game.IsPurchased}" Spacing="8">
+                                <Border Background="#0F2A22" CornerRadius="8" Padding="12,8">
+                                    <TextBlock Text="✓ Este jogo está na sua biblioteca" FontSize="12" FontWeight="SemiBold" Foreground="#34D399"/>
+                                </Border>
+                                <Button Classes="primary"
+                                        Padding="16,12"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        Content="Ver na biblioteca e jogar"
+                                        Command="{Binding $parent[Window].DataContext.OpenInLibraryCommand}"
+                                        CommandParameter="{Binding Game.Slug}"/>
+                            </StackPanel>
+                            <Button IsVisible="{Binding !Game.IsPurchased}"
+                                    Classes="secondary"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    Content="{Binding Game.WishlistButtonText}"
+                                    Command="{Binding $parent[Window].DataContext.ToggleWishlistCommand}"
+                                    CommandParameter="{Binding Game}"/>
+                            <Button Classes="ghost"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    FontSize="12"
+                                    Content="Abrir na loja web ↗"
+                                    Command="{Binding $parent[Window].DataContext.OpenStoreGameWebCommand}"
+                                    CommandParameter="{Binding Game}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="overline" Text="AVALIAÇÕES DOS JOGADORES"/>
+                            <TextBlock Text="{Binding SummaryLabel}" FontSize="15" FontWeight="Bold" Foreground="{Binding SummaryColor}"/>
+                            <TextBlock Text="{Binding SummaryDetail}" Classes="muted"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="card">
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                            <Grid.Styles>
+                                <Style Selector="TextBlock.key">
+                                    <Setter Property="FontSize" Value="12"/>
+                                    <Setter Property="Foreground" Value="#64748B"/>
+                                    <Setter Property="Margin" Value="0,0,16,10"/>
+                                </Style>
+                                <Style Selector="TextBlock.value">
+                                    <Setter Property="FontSize" Value="12"/>
+                                    <Setter Property="Foreground" Value="#E2E8F0"/>
+                                    <Setter Property="TextWrapping" Value="Wrap"/>
+                                    <Setter Property="Margin" Value="0,0,0,10"/>
+                                </Style>
+                            </Grid.Styles>
+                            <TextBlock Classes="key" Text="Produtora"/>
+                            <TextBlock Grid.Column="1" Classes="value" Text="{Binding Game.StudioName}"/>
+                            <TextBlock Grid.Row="1" Classes="key" Text="Lançamento"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Classes="value" Text="{Binding Game.ReleaseDateText}"/>
+                            <TextBlock Grid.Row="2" Classes="key" Text="Versão"/>
+                            <TextBlock Grid.Row="2" Grid.Column="1" Classes="value" Text="{Binding Game.LatestVersion}"/>
+                            <TextBlock Grid.Row="3" Classes="key" Text="Plataformas"/>
+                            <TextBlock Grid.Row="3" Grid.Column="1" Classes="value" Text="{Binding Game.PlatformsText}"/>
+                        </Grid>
+                    </Border>
+
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="overline" Text="REQUISITOS DO SISTEMA"/>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Mínimos" FontSize="12" FontWeight="Bold" Foreground="#38BDF8"/>
+                                <TextBlock Text="{Binding Game.MinRequirementsSummary}" TextWrapping="Wrap" FontSize="12" Foreground="#CBD5E1"/>
+                            </StackPanel>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Recomendados" FontSize="12" FontWeight="Bold" Foreground="#FBBF24"/>
+                                <TextBlock Text="{Binding Game.RecRequirementsSummary}" TextWrapping="Wrap" FontSize="12" Foreground="#CBD5E1"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

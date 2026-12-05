@@ -13,8 +13,6 @@ namespace Plataforma.Launcher.ViewModels;
 
 public partial class MainViewModel : ObservableObject
 {
-    private const string StoreWebUrl = "https://plataforma.crefeed.com.br/loja";
-
     private static readonly JsonSerializerOptions RequirementJsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly PlatformApiClient _apiClient;
@@ -89,10 +87,28 @@ public partial class MainViewModel : ObservableObject
     private string selectedStorePlatform = "Todos";
 
     [ObservableProperty]
-    private bool isGameDetailModalOpen;
+    private bool isGameDetailOpen;
 
     [ObservableProperty]
     private StoreGameViewModel? inspectedStoreGame;
+
+    [ObservableProperty]
+    private GameDetailViewModel? gameDetail;
+
+    [ObservableProperty]
+    private CheckoutViewModel? checkout;
+
+    [ObservableProperty]
+    private bool isCheckoutOpen;
+
+    [ObservableProperty]
+    private StoreGameViewModel? heroGame;
+
+    [ObservableProperty]
+    private int heroIndex;
+
+    [ObservableProperty]
+    private bool canOpenStudioDashboard;
 
     [ObservableProperty]
     private bool isStudioDetailOpen;
@@ -249,7 +265,28 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<LibraryGameViewModel> FilteredGames { get; } = [];
     public ObservableCollection<LibraryGameViewModel> QuickLaunchGames { get; } = [];
     public ObservableCollection<StoreGameViewModel> StoreGames { get; } = [];
-    public ObservableCollection<StoreItemViewModel> StoreItems { get; } = [];
+    public ObservableCollection<StoreGameViewModel> FeaturedGames { get; } = [];
+    public ObservableCollection<StoreGameViewModel> TopSellers { get; } = [];
+    public ObservableCollection<LibraryGameViewModel> ContinuePlaying { get; } = [];
+    public ObservableCollection<ToastViewModel> Toasts { get; } = [];
+
+    public WalletViewModel Wallet { get; }
+
+    public bool HasTopSellers => TopSellers.Count > 0;
+    public bool HasContinuePlaying => ContinuePlaying.Count > 0;
+    public bool HasHeroGame => HeroGame is not null;
+    public bool HasManyFeatured => FeaturedGames.Count > 1;
+    public string HeroPositionText => FeaturedGames.Count == 0 ? string.Empty : $"{HeroIndex + 1} / {FeaturedGames.Count}";
+
+    /// <summary>True while searching or filtering: the home rows give way to the results grid.</summary>
+    public bool IsStoreFiltered =>
+        !string.IsNullOrWhiteSpace(StoreSearchQuery)
+        || SelectedStoreCategory != "Todos"
+        || SelectedStorePlatform != "Todos";
+
+    public bool ShowStoreHome => !IsStoreFiltered;
+    public bool IsStoreCatalogVisible => !IsStudioDetailOpen && !IsGameDetailOpen;
+    public string StoreGridTitle => IsStoreFiltered ? $"Resultados ({StoreGames.Count})" : "Todos os jogos";
     public ObservableCollection<DownloadQueueItemViewModel> DownloadQueue { get; } = [];
     public ObservableCollection<PlatformAchievementViewModel> PlatformAchievements { get; } = [];
     public ObservableCollection<GameAchievementGroupViewModel> GameAchievementGroups { get; } = [];
@@ -382,8 +419,14 @@ public partial class MainViewModel : ObservableObject
         _chatRealtime.ConnectionStateChanged += connected =>
             Dispatcher.UIThread.Post(() => IsChatRealtimeConnected = connected);
 
+        Wallet = new WalletViewModel(apiClient, PushToast);
+        _heroTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+        _heroTimer.Tick += (_, _) => MoveHero(1);
+
         SeedStorePlaceholders();
     }
+
+    private readonly DispatcherTimer _heroTimer;
 
     public void LoadRememberedEmail()
     {
@@ -458,8 +501,14 @@ public partial class MainViewModel : ObservableObject
 
         ActiveSection = section;
         IsStudioDetailOpen = false;
-        IsGameDetailModalOpen = false;
+        IsGameDetailOpen = false;
+        GameDetail = null;
         ErrorMessage = string.Empty;
+        if (section == "Wallet" && IsAuthenticated)
+        {
+            _ = Wallet.RefreshAsync();
+        }
+
         if (section == "Achievements" && IsAuthenticated)
         {
             _ = LoadPlatformAchievementsAsync();
@@ -625,8 +674,15 @@ public partial class MainViewModel : ObservableObject
         IsAuthenticated = false;
         IsProfileModalOpen = false;
         IsStudioDetailOpen = false;
-        IsGameDetailModalOpen = false;
+        IsGameDetailOpen = false;
         IsNotificationsDrawerOpen = false;
+        CloseCheckout();
+        GameDetail = null;
+        Wallet.Clear();
+        CanOpenStudioDashboard = false;
+        Toasts.Clear();
+        ContinuePlaying.Clear();
+        OnPropertyChanged(nameof(HasContinuePlaying));
         Games.Clear();
         FilteredGames.Clear();
         QuickLaunchGames.Clear();
@@ -697,6 +753,106 @@ public partial class MainViewModel : ObservableObject
                 SeedStorePlaceholders();
             }
         }
+
+        if (!IsStoreFiltered)
+        {
+            RebuildFeatured();
+        }
+
+        RaiseStoreHomeState();
+    }
+
+    private async Task LoadTopSellersAsync()
+    {
+        try
+        {
+            var cards = await _apiClient.GetTopSellersAsync(30, 8, CancellationToken.None);
+            TopSellers.Clear();
+            foreach (var card in cards)
+            {
+                TopSellers.Add(MapStoreGameCard(card));
+            }
+        }
+        catch
+        {
+            TopSellers.Clear();
+        }
+
+        OnPropertyChanged(nameof(HasTopSellers));
+    }
+
+    private void RebuildFeatured()
+    {
+        var featured = StoreGames.Where(game => game.IsFeatured).ToList();
+        if (featured.Count == 0)
+        {
+            featured = StoreGames.Take(5).ToList();
+        }
+
+        FeaturedGames.Clear();
+        foreach (var game in featured)
+        {
+            FeaturedGames.Add(game);
+        }
+
+        HeroIndex = 0;
+        HeroGame = FeaturedGames.FirstOrDefault();
+        if (FeaturedGames.Count > 1)
+        {
+            _heroTimer.Stop();
+            _heroTimer.Start();
+        }
+        else
+        {
+            _heroTimer.Stop();
+        }
+
+        OnPropertyChanged(nameof(HasManyFeatured));
+        OnPropertyChanged(nameof(HeroPositionText));
+    }
+
+    private void MoveHero(int delta)
+    {
+        if (FeaturedGames.Count == 0)
+        {
+            return;
+        }
+
+        HeroIndex = ((HeroIndex + delta) % FeaturedGames.Count + FeaturedGames.Count) % FeaturedGames.Count;
+        HeroGame = FeaturedGames[HeroIndex];
+        OnPropertyChanged(nameof(HeroPositionText));
+    }
+
+    [RelayCommand]
+    private void NextHero()
+    {
+        MoveHero(1);
+        _heroTimer.Stop();
+        _heroTimer.Start();
+    }
+
+    [RelayCommand]
+    private void PreviousHero()
+    {
+        MoveHero(-1);
+        _heroTimer.Stop();
+        _heroTimer.Start();
+    }
+
+    [RelayCommand]
+    private async Task ClearStoreFiltersAsync()
+    {
+        StoreSearchQuery = string.Empty;
+        SelectedStoreCategory = "Todos";
+        SelectedStorePlatform = "Todos";
+        await LoadStoreGamesAsync();
+    }
+
+    private void RaiseStoreHomeState()
+    {
+        OnPropertyChanged(nameof(IsStoreFiltered));
+        OnPropertyChanged(nameof(ShowStoreHome));
+        OnPropertyChanged(nameof(StoreGridTitle));
     }
 
     [RelayCommand]
@@ -721,23 +877,169 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        InspectedStoreGame = card;
-        IsGameDetailModalOpen = true;
+        await OpenGamePageAsync(card.Slug, card);
+    }
 
+    /// <summary>Opens a game's store page by slug (used from the library and from notifications).</summary>
+    [RelayCommand]
+    private Task OpenGamePageBySlugAsync(string? slug) =>
+        string.IsNullOrWhiteSpace(slug) ? Task.CompletedTask : OpenGamePageAsync(slug, null);
+
+    private async Task OpenGamePageAsync(string slug, StoreGameViewModel? card)
+    {
+        var placeholder = card ?? StoreGames.FirstOrDefault(game => string.Equals(game.Slug, slug, StringComparison.OrdinalIgnoreCase))
+            ?? new StoreGameViewModel { Slug = slug, Title = Games.FirstOrDefault(g => g.Slug == slug)?.Title ?? slug };
+
+        ActiveSection = "Store";
+        IsStudioDetailOpen = false;
+        InspectedStoreGame = placeholder;
+        GameDetail = new GameDetailViewModel(_apiClient, placeholder, IsAuthenticated, PushToast);
+        IsGameDetailOpen = true;
+
+        StoreGameDetailResponse? detail = null;
         try
         {
-            var detail = await _apiClient.GetStoreGameDetailAsync(card.Slug, CancellationToken.None);
-            InspectedStoreGame = MapStoreGameDetail(detail, card);
+            detail = await _apiClient.GetStoreGameDetailAsync(slug, CancellationToken.None);
+            var mapped = MapStoreGameDetail(detail, placeholder);
+            if (!string.Equals(InspectedStoreGame?.Slug, slug, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            InspectedStoreGame = mapped;
+            GameDetail = new GameDetailViewModel(_apiClient, mapped, IsAuthenticated, PushToast);
         }
-        catch
+        catch (Exception exception)
         {
+            PushToast("Página do jogo indisponível", MapFriendlyError(exception, "Tente novamente em instantes."), "error");
+        }
+
+        if (GameDetail is { } page && string.Equals(page.Game.Slug, slug, StringComparison.OrdinalIgnoreCase))
+        {
+            await page.LoadAsync(detail);
         }
     }
 
     [RelayCommand]
     private void CloseGameDetail()
     {
-        IsGameDetailModalOpen = false;
+        IsGameDetailOpen = false;
+        GameDetail = null;
+    }
+
+    /// <summary>The library entry of the game on the open store page, when the player owns it.</summary>
+    public LibraryGameViewModel? FindLibraryGame(string slug) =>
+        Games.FirstOrDefault(game => string.Equals(game.Slug, slug, StringComparison.OrdinalIgnoreCase));
+
+    [RelayCommand]
+    private void OpenInLibrary(string? slug)
+    {
+        var game = string.IsNullOrWhiteSpace(slug) ? null : FindLibraryGame(slug);
+        IsGameDetailOpen = false;
+        GameDetail = null;
+        ActiveSection = "Library";
+        if (game is not null)
+        {
+            SelectGame(game);
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenCheckoutAsync(StoreGameViewModel? game)
+    {
+        if (game is null || !IsAuthenticated)
+        {
+            return;
+        }
+
+        CloseCheckout();
+        var checkoutVm = new CheckoutViewModel(_apiClient, game, OnCheckoutPurchasedAsync);
+        checkoutVm.CloseRequested += CloseCheckout;
+        checkoutVm.OpenLibraryRequested += slug =>
+        {
+            CloseCheckout();
+            OpenInLibrary(slug);
+        };
+        Checkout = checkoutVm;
+        IsCheckoutOpen = true;
+        await checkoutVm.LoadAsync();
+    }
+
+    [RelayCommand]
+    private void CloseCheckout()
+    {
+        IsCheckoutOpen = false;
+        if (Checkout is { } current)
+        {
+            current.CloseRequested -= CloseCheckout;
+            current.Dispose();
+        }
+
+        Checkout = null;
+    }
+
+    private async Task OnCheckoutPurchasedAsync(StoreCheckoutResultResponse result)
+    {
+        foreach (var slug in result.AcquiredSlugs)
+        {
+            foreach (var game in StoreGames.Concat(TopSellers).Concat(FeaturedGames)
+                         .Append(InspectedStoreGame)
+                         .Where(game => game is not null && string.Equals(game.Slug, slug, StringComparison.OrdinalIgnoreCase)))
+            {
+                game!.IsPurchased = true;
+                game.IsWishlisted = false;
+            }
+        }
+
+        PushToast("Compra concluída!", result.Message, "success");
+        await Task.WhenAll(
+            LoadLibraryAsync(CancellationToken.None),
+            LoadNotificationsAsync(CancellationToken.None),
+            Wallet.RefreshAsync());
+        if (GameDetail is { } page)
+        {
+            await page.LoadAsync(null);
+        }
+    }
+
+    [RelayCommand]
+    private void OpenStudioDashboard() => OpenExternalHttpsUrl(PlatformLinks.StudioDashboard);
+
+    [RelayCommand]
+    private void OpenWalletWeb() => OpenExternalHttpsUrl(PlatformLinks.Wallet);
+
+    [RelayCommand]
+    private void DismissToast(ToastViewModel? toast)
+    {
+        if (toast is not null)
+        {
+            Toasts.Remove(toast);
+        }
+    }
+
+    /// <summary>Shows a toast in the top-right corner for a few seconds (tone: success, error or info).</summary>
+    public void PushToast(string title, string body, string tone)
+    {
+        void Show()
+        {
+            var toast = new ToastViewModel(title, body, tone);
+            Toasts.Add(toast);
+            while (Toasts.Count > 4)
+            {
+                Toasts.RemoveAt(0);
+            }
+
+            DispatcherTimer.RunOnce(() => Toasts.Remove(toast), TimeSpan.FromSeconds(tone == "error" ? 7 : 4.5));
+        }
+
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            Show();
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(Show);
+        }
     }
 
     [RelayCommand]
@@ -760,9 +1062,17 @@ public partial class MainViewModel : ObservableObject
                 LoadLibraryAsync(CancellationToken.None),
                 LoadStoreGamesAsync(),
                 LoadNotificationsAsync(CancellationToken.None));
-            IsGameDetailModalOpen = false;
-            ActiveSection = "Library";
-            StatusMessage = result.Message;
+            await Wallet.RefreshAsync();
+            if (InspectedStoreGame is { } inspected && inspected.Slug == game.Slug)
+            {
+                inspected.IsPurchased = true;
+            }
+
+            PushToast("Jogo adicionado à biblioteca", result.Message, "success");
+            if (GameDetail is { } page && page.Game.Slug == game.Slug)
+            {
+                await page.LoadAsync(null);
+            }
         }
         catch (Exception exception)
         {
@@ -805,7 +1115,7 @@ public partial class MainViewModel : ObservableObject
             }
 
             CurrentStudioDetail = detailVm;
-            IsGameDetailModalOpen = false;
+            IsGameDetailOpen = false;
             IsStudioDetailOpen = true;
             ActiveSection = "Store";
         }
@@ -1279,14 +1589,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void OpenStoreGameWeb(StoreGameViewModel? game)
     {
-        var url = game is not null
-            ? $"https://plataforma.crefeed.com.br/jogos/{Uri.EscapeDataString(game.Slug)}"
-            : StoreWebUrl;
-
-        if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
-        {
-            OpenExternalHttpsUrl(uri);
-        }
+        OpenExternalHttpsUrl(game is not null ? PlatformLinks.GamePage(game.Slug) : PlatformLinks.Store);
     }
 
     [RelayCommand]
@@ -1489,7 +1792,7 @@ public partial class MainViewModel : ObservableObject
         ActiveSection = "ProfileSettings";
         SelectedSettingsSubTab = "Desktop";
         IsStudioDetailOpen = false;
-        IsGameDetailModalOpen = false;
+        IsGameDetailOpen = false;
     }
 
     [RelayCommand]
@@ -2091,11 +2394,12 @@ public partial class MainViewModel : ObservableObject
         var socialTask = LoadSocialStateAsync(cancellationToken);
         var achievementsTask = Task.WhenAll(LoadPlatformAchievementsAsync(), LoadGameAchievementsAsync());
         var sessionsTask = LoadSessionsAsync();
+        var commerceTask = Task.WhenAll(LoadTopSellersAsync(), Wallet.RefreshAsync(), LoadCurrentUserAsync(cancellationToken));
 
         var profile = await profileTask;
         ApplyLoadedProfile(profile);
 
-        await Task.WhenAll(libraryTask, storeTask, notificationsTask, socialTask, achievementsTask, sessionsTask);
+        await Task.WhenAll(libraryTask, storeTask, notificationsTask, socialTask, achievementsTask, sessionsTask, commerceTask);
 
         if (_apiClient.BaseAddress is not null)
         {
@@ -2119,7 +2423,9 @@ public partial class MainViewModel : ObservableObject
         var previousSlug = SelectedGame?.Slug;
 
         Games.Clear();
-        foreach (var item in items)
+        foreach (var item in items
+                     .OrderByDescending(entry => entry.LastPlayedAtUtc ?? DateTimeOffset.MinValue)
+                     .ThenBy(entry => entry.Title, StringComparer.CurrentCultureIgnoreCase))
         {
             var gameVm = new LibraryGameViewModel
             {
@@ -2138,6 +2444,9 @@ public partial class MainViewModel : ObservableObject
                 IsWindowsBuildAvailable = item.WindowsBuildAvailable,
                 IsWebGlBuildAvailable = item.WebGlBuildAvailable,
                 LastLaunchedPlatform = item.LastLaunchedPlatform,
+                IconUrl = item.IconUrl,
+                LastPlayedAtUtc = item.LastPlayedAtUtc,
+                TotalPlaytimeSeconds = item.TotalPlaytimeSeconds,
                 InstalledVersion = string.IsNullOrWhiteSpace(item.LatestVersion) ? "1.0.0" : item.LatestVersion
             };
 
@@ -2162,6 +2471,31 @@ public partial class MainViewModel : ObservableObject
 
         ApplyLibraryFilters();
         RebuildQuickLaunch();
+        RebuildContinuePlaying();
+    }
+
+    private void RebuildContinuePlaying()
+    {
+        ContinuePlaying.Clear();
+        foreach (var game in Games.Where(game => game.IsOwned).Take(4))
+        {
+            ContinuePlaying.Add(game);
+        }
+
+        OnPropertyChanged(nameof(HasContinuePlaying));
+    }
+
+    private async Task LoadCurrentUserAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var me = await _apiClient.GetCurrentUserAsync(cancellationToken);
+            CanOpenStudioDashboard = me.IsStudioMember || me.IsAdmin;
+        }
+        catch
+        {
+            CanOpenStudioDashboard = false;
+        }
     }
 
     private async Task LoadNotificationsAsync(CancellationToken cancellationToken)
@@ -2529,7 +2863,12 @@ public partial class MainViewModel : ObservableObject
             SupportsMobile = card.SupportsMobile,
             IsFeatured = card.IsFeatured,
             IsPurchased = card.IsOwned,
-            IsWishlisted = card.IsWishlisted
+            IsWishlisted = card.IsWishlisted,
+            IconUrl = card.IconUrl,
+            BannerUrl = card.BannerUrl,
+            PriceCents = card.PriceCents,
+            DiscountPercent = card.DiscountPercent,
+            Category = card.Category
         };
     }
 
@@ -2556,6 +2895,13 @@ public partial class MainViewModel : ObservableObject
             SupportsMobile = detail.SupportsMobile,
             IsPurchased = detail.IsOwned,
             IsWishlisted = detail.IsWishlisted,
+            IsFeatured = fallback.IsFeatured,
+            IconUrl = detail.IconUrl ?? fallback.IconUrl,
+            BannerUrl = detail.BannerUrl ?? fallback.BannerUrl,
+            PriceCents = detail.PriceCents,
+            DiscountPercent = detail.DiscountPercent,
+            Category = detail.Category,
+            ReleaseDateUtc = detail.ReleaseDateUtc,
             LatestVersion = string.IsNullOrWhiteSpace(detail.LatestVersion) ? "1.0.0" : detail.LatestVersion,
             MinRequirementsSummary = ParseRequirementsSummary(detail.MinRequirementsJson, "Windows 10/11 64-bit · 8 GB RAM · DirectX 11"),
             RecRequirementsSummary = ParseRequirementsSummary(detail.RecRequirementsJson, "Windows 11 64-bit · 16 GB RAM · SSD 10 GB")
@@ -2639,9 +2985,11 @@ public partial class MainViewModel : ObservableObject
             Tagline = "Ação tática cooperativa com suporte completo Windows & WebGL.",
             Genre = "Ação · Tático",
             Description = "Monte sua equipe dentro do jogo e avance pelas zonas industriais.",
-            Price = "R$ 39,90",
+            Price = "R$ 39,92",
             OriginalPrice = "R$ 49,90",
             Discount = "-20%",
+            PriceCents = 4990,
+            DiscountPercent = 20,
             CoverInitial = "E",
             AccentHex = "#38BDF8",
             StudioName = "Ignition Labs",
@@ -2649,32 +2997,6 @@ public partial class MainViewModel : ObservableObject
             IsStudioVerified = true,
             SupportsWebGl = true,
             SupportsWindows = true
-        });
-
-        StoreItems.Clear();
-        StoreItems.Add(new StoreItemViewModel
-        {
-            Name = "Turbo Reactor Neon",
-            GameName = "Dash & Crash",
-            Rarity = "Épico",
-            Price = "R$ 18,90",
-            TrendLabel = "+12,4%"
-        });
-        StoreItems.Add(new StoreItemViewModel
-        {
-            Name = "Pintura Solar Ignition",
-            GameName = "Dash & Crash",
-            Rarity = "Lendário",
-            Price = "R$ 44,50",
-            TrendLabel = "+6,8%"
-        });
-        StoreItems.Add(new StoreItemViewModel
-        {
-            Name = "Capacete Cobalt Mk.II",
-            GameName = "Ember Protocol",
-            Rarity = "Raro",
-            Price = "R$ 11,90",
-            TrendLabel = "+2,1%"
         });
     }
 
@@ -2790,8 +3112,36 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSelectedGameChanged(LibraryGameViewModel? value) => OnPropertyChanged(nameof(HasSelectedGame));
     partial void OnChatDraftTextChanged(string value) => OnPropertyChanged(nameof(ChatCharacterCounter));
-    partial void OnErrorMessageChanged(string value) => OnPropertyChanged(nameof(HasError));
-    partial void OnStatusMessageChanged(string value) => OnPropertyChanged(nameof(HasStatus));
+    // Once signed in, status and error messages are shown as toasts instead of banners.
+    partial void OnErrorMessageChanged(string value)
+    {
+        if (IsAuthenticated && !string.IsNullOrWhiteSpace(value))
+        {
+            PushToast("Algo deu errado", value, "error");
+            ErrorMessage = string.Empty;
+            return;
+        }
+
+        OnPropertyChanged(nameof(HasError));
+    }
+
+    partial void OnStatusMessageChanged(string value)
+    {
+        if (IsAuthenticated && !string.IsNullOrWhiteSpace(value))
+        {
+            PushToast(string.Empty, value, "info");
+            StatusMessage = string.Empty;
+            return;
+        }
+
+        OnPropertyChanged(nameof(HasStatus));
+    }
+
+    partial void OnHeroGameChanged(StoreGameViewModel? value) => OnPropertyChanged(nameof(HasHeroGame));
+
+    partial void OnIsGameDetailOpenChanged(bool value) => OnPropertyChanged(nameof(IsStoreCatalogVisible));
+
+    partial void OnIsStudioDetailOpenChanged(bool value) => OnPropertyChanged(nameof(IsStoreCatalogVisible));
     partial void OnProfileErrorMessageChanged(string value) => OnPropertyChanged(nameof(HasProfileError));
     partial void OnProfileStatusMessageChanged(string value) => OnPropertyChanged(nameof(HasProfileStatus));
     partial void OnSecurityErrorMessageChanged(string value) => OnPropertyChanged(nameof(HasSecurityError));

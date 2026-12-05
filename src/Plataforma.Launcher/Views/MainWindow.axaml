@@ -1,6 +1,8 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Plataforma.Launcher.ViewModels"
+        xmlns:views="using:Plataforma.Launcher.Views"
+        xmlns:controls="using:Plataforma.Launcher.Controls"
         x:Class="Plataforma.Launcher.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         x:CompileBindings="False"
@@ -14,71 +16,6 @@
         Background="#0A0E17"
         Foreground="#F8FAFC">
 
-    <Window.Styles>
-        <Style Selector="Button.primary">
-            <Setter Property="Background" Value="#F97316"/>
-            <Setter Property="Foreground" Value="#0A0E17"/>
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="16,10"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-        <Style Selector="Button.primary:pointerover">
-            <Setter Property="Background" Value="#FB923C"/>
-        </Style>
-
-        <Style Selector="Button.secondary">
-            <Setter Property="Background" Value="#162033"/>
-            <Setter Property="Foreground" Value="#F8FAFC"/>
-            <Setter Property="BorderBrush" Value="#1F2937"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="14,9"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-        <Style Selector="Button.secondary:pointerover">
-            <Setter Property="Background" Value="#1E293B"/>
-            <Setter Property="BorderBrush" Value="#38BDF8"/>
-        </Style>
-
-        <Style Selector="Button.ghost">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#94A3B8"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="10,7"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-        <Style Selector="Button.ghost:pointerover">
-            <Setter Property="Background" Value="#162033"/>
-            <Setter Property="Foreground" Value="#F8FAFC"/>
-        </Style>
-
-        <Style Selector="Button.nav">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#CBD5E1"/>
-            <Setter Property="HorizontalAlignment" Value="Stretch"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="12,10"/>
-            <Setter Property="Cursor" Value="Hand"/>
-        </Style>
-        <Style Selector="Button.nav:pointerover">
-            <Setter Property="Background" Value="#162033"/>
-            <Setter Property="Foreground" Value="#F8FAFC"/>
-        </Style>
-
-        <Style Selector="TextBox.input">
-            <Setter Property="Background" Value="#0A0E17"/>
-            <Setter Property="Foreground" Value="#F8FAFC"/>
-            <Setter Property="BorderBrush" Value="#1F2937"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="12,10"/>
-        </Style>
-        <Style Selector="TextBox.input:focus">
-            <Setter Property="BorderBrush" Value="#F97316"/>
-        </Style>
-    </Window.Styles>
 
     <Grid>
         <!-- ================================================================
@@ -253,52 +190,6 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <!-- Status Banner in Top Center -->
-                    <StackPanel Grid.Column="1"
-                                Orientation="Horizontal"
-                                Spacing="10"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center">
-                        <Border IsVisible="{Binding HasStatus}"
-                                Background="#162033"
-                                BorderBrush="#38BDF8"
-                                BorderThickness="1"
-                                CornerRadius="14"
-                                Padding="12,4">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="{Binding StatusMessage}"
-                                           VerticalAlignment="Center"
-                                           FontSize="12"
-                                           Foreground="#E0F2FE"/>
-                                <Button Classes="ghost"
-                                        Padding="4,0"
-                                        Content="✕"
-                                        FontSize="10"
-                                        Foreground="#7DD3FC"
-                                        Command="{Binding DismissStatusCommand}"/>
-                            </StackPanel>
-                        </Border>
-                        <Border IsVisible="{Binding HasError}"
-                                Background="#2A1215"
-                                BorderBrush="#EF4444"
-                                BorderThickness="1"
-                                CornerRadius="14"
-                                Padding="12,4">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="{Binding ErrorMessage}"
-                                           VerticalAlignment="Center"
-                                           FontSize="12"
-                                           Foreground="#FCA5A5"/>
-                                <Button Classes="ghost"
-                                        Padding="4,0"
-                                        Content="✕"
-                                        FontSize="10"
-                                        Foreground="#FCA5A5"
-                                        Command="{Binding DismissErrorCommand}"/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-
                     <!-- Right Header Actions -->
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <Button IsVisible="{Binding IsLauncherUpdateAvailable}"
@@ -306,6 +197,24 @@
                                 Padding="10,6"
                                 Content="Atualizar Launcher"
                                 Command="{Binding DownloadAndApplyUpdateCommand}"/>
+
+                        <Button Classes="secondary"
+                                Padding="10,6"
+                                ToolTip.Tip="Abrir carteira"
+                                Command="{Binding SetSectionCommand}"
+                                CommandParameter="Wallet">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="🪙"/>
+                                <TextBlock Text="{Binding Wallet.BalanceText}" FontSize="12" FontWeight="Bold" Foreground="#FBBF24"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Classes="secondary"
+                                Padding="10,6"
+                                IsVisible="{Binding CanOpenStudioDashboard}"
+                                ToolTip.Tip="Gerenciar preços, promoções e updates dos seus jogos (abre no navegador)"
+                                Content="Painel da Produtora ↗"
+                                Command="{Binding OpenStudioDashboardCommand}"/>
 
                         <Button Classes="secondary"
                                 Padding="10,6"
@@ -439,10 +348,7 @@
                             <Button Classes="nav" Command="{Binding SetSectionCommand}" CommandParameter="Wallet">
                                 <Grid ColumnDefinitions="4,*,Auto">
                                     <Border Width="4" Height="18" CornerRadius="2" Background="#F97316" IsVisible="{Binding IsWalletSection}"/>
-                                    <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="Carteira &amp; Itens" FontWeight="SemiBold"/>
-                                    <Border Grid.Column="2" Background="#162033" CornerRadius="6" Padding="6,1">
-                                        <TextBlock Text="Fase 2" FontSize="10" Foreground="#FBBF24"/>
-                                    </Border>
+                                    <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="Carteira" FontWeight="SemiBold"/>
                                 </Grid>
                             </Button>
 
@@ -475,12 +381,16 @@
                                                 <Border Width="26"
                                                         Height="26"
                                                         CornerRadius="6"
+                                                        ClipToBounds="True"
                                                         Background="{Binding CoverAccentHex}">
-                                                    <TextBlock Text="{Binding CoverInitial}"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"
-                                                               FontWeight="Bold"
-                                                               Foreground="#0A0E17"/>
+                                                    <Grid>
+                                                        <TextBlock Text="{Binding CoverInitial}"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"
+                                                                   FontWeight="Bold"
+                                                                   Foreground="#0A0E17"/>
+                                                        <controls:RemoteImage Url="{Binding IconUrl}"/>
+                                                    </Grid>
                                                 </Border>
                                                 <StackPanel VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Title}"
@@ -587,13 +497,17 @@
                                                             <Border Width="38"
                                                                     Height="38"
                                                                     CornerRadius="8"
+                                                                    ClipToBounds="True"
                                                                     Background="{Binding CoverAccentHex}">
-                                                                <TextBlock Text="{Binding CoverInitial}"
-                                                                           HorizontalAlignment="Center"
-                                                                           VerticalAlignment="Center"
-                                                                           FontSize="16"
-                                                                           FontWeight="Black"
-                                                                           Foreground="#0A0E17"/>
+                                                                <Grid>
+                                                                    <TextBlock Text="{Binding CoverInitial}"
+                                                                               HorizontalAlignment="Center"
+                                                                               VerticalAlignment="Center"
+                                                                               FontSize="16"
+                                                                               FontWeight="Black"
+                                                                               Foreground="#0A0E17"/>
+                                                                    <controls:RemoteImage Url="{Binding IconUrl}"/>
+                                                                </Grid>
                                                             </Border>
                                                             <Button Grid.Column="1"
                                                                     Classes="ghost"
@@ -610,6 +524,11 @@
                                                                     <TextBlock Text="{Binding Status}"
                                                                                FontSize="11"
                                                                                Foreground="#94A3B8"/>
+                                                                    <TextBlock Text="{Binding PlaySummary}"
+                                                                               IsVisible="{Binding HasPlayed}"
+                                                                               FontSize="10"
+                                                                               Foreground="#64748B"
+                                                                               TextTrimming="CharacterEllipsis"/>
                                                                 </StackPanel>
                                                             </Button>
                                                             <Button Grid.Column="2"
@@ -651,17 +570,21 @@
                                             Padding="22">
                                         <StackPanel Spacing="16">
                                             <Grid ColumnDefinitions="Auto,*">
-                                                <Border Width="76"
-                                                        Height="76"
+                                                <Border Width="96"
+                                                        Height="96"
                                                         CornerRadius="16"
+                                                        ClipToBounds="True"
                                                         VerticalAlignment="Top"
                                                         Background="{Binding SelectedGame.CoverAccentHex}">
-                                                    <TextBlock Text="{Binding SelectedGame.CoverInitial}"
-                                                               HorizontalAlignment="Center"
-                                                               VerticalAlignment="Center"
-                                                               FontSize="34"
-                                                               FontWeight="Black"
-                                                               Foreground="#0A0E17"/>
+                                                    <Grid>
+                                                        <TextBlock Text="{Binding SelectedGame.CoverInitial}"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"
+                                                                   FontSize="38"
+                                                                   FontWeight="Black"
+                                                                   Foreground="#0A0E17"/>
+                                                        <controls:RemoteImage Url="{Binding SelectedGame.IconUrl}"/>
+                                                    </Grid>
                                                 </Border>
 
                                                 <StackPanel Grid.Column="1" Margin="18,0,0,0" VerticalAlignment="Center" Spacing="6">
@@ -699,6 +622,9 @@
                                                                        Foreground="#FBBF24"/>
                                                         </Button>
                                                     </WrapPanel>
+                                                    <TextBlock Text="{Binding SelectedGame.PlaySummary}"
+                                                               FontSize="12"
+                                                               Foreground="#94A3B8"/>
                                                     <ProgressBar IsVisible="{Binding SelectedGame.IsDownloading}"
                                                                  Minimum="0"
                                                                  Maximum="100"
@@ -727,6 +653,14 @@
                                                         Content="▶ Jogar no Navegador (WebGL)"
                                                         Command="{Binding PlayWebGlBuildCommand}"
                                                         CommandParameter="{Binding SelectedGame}"/>
+                                                <Button Classes="secondary"
+                                                        Margin="0,0,8,8"
+                                                        Padding="11,8"
+                                                        FontSize="12"
+                                                        Content="🛒 Página na loja"
+                                                        ToolTip.Tip="Avaliações, comentários e novidades do jogo"
+                                                        Command="{Binding OpenGamePageBySlugCommand}"
+                                                        CommandParameter="{Binding SelectedGame.Slug}"/>
                                                 <Button IsVisible="{Binding SelectedGame.IsInstalled}"
                                                         Classes="secondary"
                                                         Margin="0,0,8,8"
@@ -947,258 +881,8 @@
                         </StackPanel>
                     </ScrollViewer>
 
-                    <!-- ====================================================
-                         SECTION C: LOJA ON FIRE & PRODUTORA
-                         ==================================================== -->
-                    <ScrollViewer IsVisible="{Binding IsStoreSection}" Padding="24">
-                        <Grid>
-                            <!-- STORE CATALOG -->
-                            <StackPanel IsVisible="{Binding !IsStudioDetailOpen}" Spacing="18">
-                                <Border Background="#111827"
-                                        BorderBrush="#1F2937"
-                                        BorderThickness="1"
-                                        CornerRadius="12"
-                                        Padding="16">
-                                    <StackPanel Spacing="12">
-                                        <Grid ColumnDefinitions="*,Auto">
-                                            <TextBox Classes="input"
-                                                     PlaceholderText="Buscar jogos ou produtoras na Loja ON FIRE..."
-                                                     KeyDown="OnStoreSearchKeyDown"
-                                                     Text="{Binding StoreSearchQuery}"/>
-                                            <Button Grid.Column="1"
-                                                    Margin="10,0,0,0"
-                                                    Classes="primary"
-                                                    Content="Buscar"
-                                                    Command="{Binding LoadStoreGamesCommand}"/>
-                                        </Grid>
-
-                                        <Grid ColumnDefinitions="*,Auto">
-                                            <ItemsControl ItemsSource="{Binding StoreCategories}">
-                                                <ItemsControl.ItemsPanel>
-                                                    <ItemsPanelTemplate>
-                                                        <StackPanel Orientation="Horizontal" Spacing="6"/>
-                                                    </ItemsPanelTemplate>
-                                                </ItemsControl.ItemsPanel>
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Button Classes="secondary"
-                                                                Padding="10,5"
-                                                                Content="{Binding}"
-                                                                Command="{Binding $parent[Window].DataContext.SetStoreCategoryCommand}"
-                                                                CommandParameter="{Binding}"/>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-
-                                            <ItemsControl Grid.Column="1" ItemsSource="{Binding StorePlatforms}">
-                                                <ItemsControl.ItemsPanel>
-                                                    <ItemsPanelTemplate>
-                                                        <StackPanel Orientation="Horizontal" Spacing="6"/>
-                                                    </ItemsPanelTemplate>
-                                                </ItemsControl.ItemsPanel>
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Button Classes="ghost"
-                                                                Padding="10,5"
-                                                                Content="{Binding}"
-                                                                Command="{Binding $parent[Window].DataContext.SetStorePlatformCommand}"
-                                                                CommandParameter="{Binding}"/>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </Grid>
-                                    </StackPanel>
-                                </Border>
-
-                                <ItemsControl ItemsSource="{Binding StoreGames}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <WrapPanel/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Width="286"
-                                                    Margin="0,0,14,14"
-                                                    Background="#111827"
-                                                    BorderBrush="#1F2937"
-                                                    BorderThickness="1"
-                                                    CornerRadius="12"
-                                                    Padding="16">
-                                                <StackPanel Spacing="10">
-                                                    <Grid ColumnDefinitions="Auto,*">
-                                                        <Border Width="48"
-                                                                Height="48"
-                                                                CornerRadius="10"
-                                                                Background="{Binding AccentHex}">
-                                                            <TextBlock Text="{Binding CoverInitial}"
-                                                                       HorizontalAlignment="Center"
-                                                                       VerticalAlignment="Center"
-                                                                       FontSize="20"
-                                                                       FontWeight="Black"
-                                                                       Foreground="#0A0E17"/>
-                                                        </Border>
-                                                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
-                                                            <TextBlock Text="{Binding Title}"
-                                                                       FontSize="15"
-                                                                       FontWeight="Bold"
-                                                                       Foreground="#F8FAFC"/>
-                                                            <Button Classes="ghost"
-                                                                    Padding="0"
-                                                                    IsVisible="{Binding HasStudioSlug}"
-                                                                    Command="{Binding $parent[Window].DataContext.OpenStudioCommand}"
-                                                                    CommandParameter="{Binding StudioSlug}">
-                                                                <TextBlock Text="{Binding StudioName}"
-                                                                           FontSize="11"
-                                                                           Foreground="#FBBF24"/>
-                                                            </Button>
-                                                        </StackPanel>
-                                                    </Grid>
-
-                                                    <TextBlock Text="{Binding Tagline}"
-                                                               TextWrapping="Wrap"
-                                                               MinHeight="34"
-                                                               FontSize="12"
-                                                               Foreground="#94A3B8"/>
-
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <Border Background="#162033" CornerRadius="6" Padding="8,3">
-                                                            <TextBlock Text="{Binding WebGlAccessText}"
-                                                                       FontSize="11"
-                                                                       Foreground="#38BDF8"/>
-                                                        </Border>
-                                                        <Border IsVisible="{Binding HasDiscount}"
-                                                                Background="#22C55E"
-                                                                CornerRadius="6"
-                                                                Padding="6,3">
-                                                            <TextBlock Text="{Binding Discount}"
-                                                                       FontSize="11"
-                                                                       FontWeight="Bold"
-                                                                       Foreground="#0A0E17"/>
-                                                        </Border>
-                                                    </StackPanel>
-
-                                                    <Grid ColumnDefinitions="*,Auto">
-                                                        <TextBlock Text="{Binding Price}"
-                                                                   VerticalAlignment="Center"
-                                                                   FontSize="15"
-                                                                   FontWeight="Black"
-                                                                   Foreground="#F8FAFC"/>
-                                                        <Button Grid.Column="1"
-                                                                Classes="ghost"
-                                                                Padding="8,4"
-                                                                Content="{Binding WishlistButtonText}"
-                                                                Foreground="#F97316"
-                                                                FontSize="11"
-                                                                Command="{Binding $parent[Window].DataContext.ToggleWishlistCommand}"
-                                                                CommandParameter="{Binding}"/>
-                                                    </Grid>
-
-                                                    <Button IsVisible="{Binding CanAcquireFree}"
-                                                            Classes="primary"
-                                                            HorizontalAlignment="Stretch"
-                                                            HorizontalContentAlignment="Center"
-                                                            Content="Adquirir Grátis (R$ 0,00)"
-                                                            Command="{Binding $parent[Window].DataContext.AcquireFreeGameCommand}"
-                                                            CommandParameter="{Binding}"/>
-
-                                                    <Button Classes="secondary"
-                                                            HorizontalAlignment="Stretch"
-                                                            HorizontalContentAlignment="Center"
-                                                            Content="Ver Página do Jogo"
-                                                            Command="{Binding $parent[Window].DataContext.OpenStoreGameDetailCommand}"
-                                                            CommandParameter="{Binding}"/>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-
-                            <!-- STUDIO / PRODUTORA VIEW -->
-                            <StackPanel IsVisible="{Binding IsStudioDetailOpen}" Spacing="18">
-                                <Button Classes="secondary"
-                                        HorizontalAlignment="Left"
-                                        Content="← Voltar para Loja"
-                                        Command="{Binding CloseStudioCommand}"/>
-
-                                <Border Background="#162033"
-                                        BorderBrush="#1F2937"
-                                        BorderThickness="1"
-                                        CornerRadius="14"
-                                        Padding="24">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <StackPanel Spacing="6">
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <TextBlock Text="{Binding CurrentStudioDetail.Name}"
-                                                           FontSize="24"
-                                                           FontWeight="Black"
-                                                           Foreground="#F8FAFC"/>
-                                                <Border IsVisible="{Binding CurrentStudioDetail.IsVerified}"
-                                                        Background="#38BDF8"
-                                                        CornerRadius="6"
-                                                        Padding="8,2"
-                                                        VerticalAlignment="Center">
-                                                    <TextBlock Text="✓ Verificada"
-                                                               FontSize="11"
-                                                               FontWeight="Bold"
-                                                               Foreground="#0A0E17"/>
-                                                </Border>
-                                            </StackPanel>
-                                            <TextBlock Text="{Binding CurrentStudioDetail.Description}"
-                                                       TextWrapping="Wrap"
-                                                       FontSize="13"
-                                                       Foreground="#CBD5E1"/>
-                                            <TextBlock Text="{Binding CurrentStudioDetail.FollowerSummary}"
-                                                       FontSize="12"
-                                                       Foreground="#FBBF24"/>
-                                        </StackPanel>
-
-                                        <Button Grid.Column="1"
-                                                Classes="primary"
-                                                VerticalAlignment="Center"
-                                                Content="{Binding CurrentStudioDetail.FollowButtonText}"
-                                                Command="{Binding ToggleFollowStudioCommand}"/>
-                                    </Grid>
-                                </Border>
-
-                                <TextBlock Text="JOGOS DA PRODUTORA"
-                                           FontSize="12"
-                                           FontWeight="Bold"
-                                           Foreground="#94A3B8"/>
-
-                                <ItemsControl ItemsSource="{Binding CurrentStudioDetail.Games}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <WrapPanel/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Width="270"
-                                                    Margin="0,0,14,14"
-                                                    Background="#111827"
-                                                    BorderBrush="#1F2937"
-                                                    BorderThickness="1"
-                                                    CornerRadius="12"
-                                                    Padding="14">
-                                                <StackPanel Spacing="8">
-                                                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC"/>
-                                                    <TextBlock Text="{Binding Price}" FontSize="13" FontWeight="Bold" Foreground="#F97316"/>
-                                                    <Button Classes="secondary"
-                                                            HorizontalAlignment="Stretch"
-                                                            HorizontalContentAlignment="Center"
-                                                            Content="Ver Jogo"
-                                                            Command="{Binding $parent[Window].DataContext.OpenStoreGameDetailCommand}"
-                                                            CommandParameter="{Binding}"/>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Grid>
-                    </ScrollViewer>
+                    <!-- SECTION C: LOJA ON FIRE (home, game page and studio page) -->
+                    <views:StoreView IsVisible="{Binding IsStoreSection}"/>
 
                     <!-- ====================================================
                          SECTION D: COMUNIDADE & SOCIAL (4 TABS + CHAT 1:1)
@@ -1536,74 +1220,10 @@
                         </StackPanel>
                     </ScrollViewer>
 
-                    <!-- ====================================================
-                         SECTION E: CARTEIRA & ECONOMIA DE ITENS (FASE 2)
-                         ==================================================== -->
-                    <ScrollViewer IsVisible="{Binding IsWalletSection}" Padding="24">
-                        <StackPanel Spacing="18">
-                            <Border Background="#162033"
-                                    BorderBrush="#F97316"
-                                    BorderThickness="1"
-                                    CornerRadius="14"
-                                    Padding="22">
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="CARTEIRA ON FIRE · FASE 2"
-                                                   FontSize="12"
-                                                   FontWeight="Bold"
-                                                   Foreground="#FBBF24"/>
-                                        <TextBlock Text="R$ 0,00 (Saldo em breve)"
-                                                   FontSize="26"
-                                                   FontWeight="Black"
-                                                   Foreground="#F8FAFC"/>
-                                        <TextBlock Text="Acompanhe a valorização histórica de itens cosméticos obtidos nos jogos. API de pagamentos e mercado de venda em preparação para a Fase 2."
-                                                   TextWrapping="Wrap"
-                                                   FontSize="12"
-                                                   Foreground="#CBD5E1"/>
-                                    </StackPanel>
-                                    <Border Grid.Column="1" Background="#111827" CornerRadius="8" Padding="14,10" VerticalAlignment="Center">
-                                        <TextBlock Text="🔒 Pagamentos Fase 2" FontSize="12" FontWeight="Bold" Foreground="#FBBF24"/>
-                                    </Border>
-                                </Grid>
-                            </Border>
-
-                            <TextBlock Text="COTAÇÃO DE ITENS DOS JOGOS (ACOMPANHAMENTO DE VALOR)"
-                                       FontSize="12"
-                                       FontWeight="Bold"
-                                       Foreground="#94A3B8"/>
-
-                            <ItemsControl ItemsSource="{Binding StoreItems}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Width="280"
-                                                Margin="0,0,14,14"
-                                                Background="#111827"
-                                                BorderBrush="#1F2937"
-                                                BorderThickness="1"
-                                                CornerRadius="12"
-                                                Padding="16">
-                                            <StackPanel Spacing="8">
-                                                <TextBlock Text="{Binding Rarity}" FontSize="10" FontWeight="Bold" Foreground="#38BDF8"/>
-                                                <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC"/>
-                                                <TextBlock Text="{Binding GameName}" FontSize="12" Foreground="#94A3B8"/>
-                                                <Grid ColumnDefinitions="*,Auto">
-                                                    <TextBlock Text="{Binding Price}" FontSize="16" FontWeight="Black" Foreground="#F8FAFC"/>
-                                                    <Border Grid.Column="1" Background="#143326" CornerRadius="6" Padding="8,3">
-                                                        <TextBlock Text="{Binding TrendLabel}" FontSize="11" FontWeight="Bold" Foreground="#4ADE80"/>
-                                                    </Border>
-                                                </Grid>
-                                            </StackPanel>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </ScrollViewer>
+                    <!-- SECTION E: CARTEIRA ON FIRE -->
+                    <Panel IsVisible="{Binding IsWalletSection}">
+                        <views:WalletView DataContext="{Binding Wallet}"/>
+                    </Panel>
 
                     <!-- ====================================================
                          SECTION F: PERFIL, PRIVACIDADE, SEGURANÇA & DESKTOP
@@ -1964,78 +1584,49 @@
         <!-- ================================================================
              3. OVERLAY MODALS (GAME DETAIL, NOTIFICATIONS, BUSY)
              ================================================================ -->
-        <!-- Store Game Detail Modal -->
-        <Grid IsVisible="{Binding IsGameDetailModalOpen}" Background="#B2050810">
-            <Border Width="680"
-                    MaxHeight="700"
-                    VerticalAlignment="Center"
-                    HorizontalAlignment="Center"
-                    Background="#111827"
-                    BorderBrush="#1F2937"
-                    BorderThickness="1"
-                    CornerRadius="16"
-                    Padding="26">
-                <ScrollViewer>
-                    <StackPanel Spacing="16">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel Spacing="4">
-                                <TextBlock Text="{Binding InspectedStoreGame.Title}" FontSize="24" FontWeight="Black" Foreground="#F8FAFC"/>
-                                <Button Classes="ghost"
-                                        Padding="0"
-                                        HorizontalAlignment="Left"
-                                        IsVisible="{Binding InspectedStoreGame.HasStudioSlug}"
-                                        Command="{Binding OpenStudioCommand}"
-                                        CommandParameter="{Binding InspectedStoreGame.StudioSlug}">
-                                    <TextBlock Text="{Binding InspectedStoreGame.StudioName}" FontSize="13" Foreground="#FBBF24"/>
-                                </Button>
-                            </StackPanel>
-                            <Button Grid.Column="1" Classes="ghost" Content="✕ Fechar" Command="{Binding CloseGameDetailCommand}"/>
-                        </Grid>
+        <!-- Checkout drawer -->
+        <Panel IsVisible="{Binding IsCheckoutOpen}">
+            <views:CheckoutDrawer DataContext="{Binding Checkout}"/>
+        </Panel>
 
-                        <Border Background="#162033" CornerRadius="10" Padding="14">
-                            <StackPanel Orientation="Horizontal" Spacing="12">
-                                <TextBlock Text="{Binding InspectedStoreGame.WebGlAccessText}" FontWeight="Bold" Foreground="#38BDF8"/>
-                                <TextBlock Text="·" Foreground="#64748B"/>
-                                <TextBlock Text="{Binding InspectedStoreGame.Price}" FontWeight="Black" Foreground="#F97316"/>
-                            </StackPanel>
-                        </Border>
-
-                        <TextBlock Text="{Binding InspectedStoreGame.Description}" TextWrapping="Wrap" FontSize="13" Foreground="#E2E8F0"/>
-
-                        <Grid ColumnDefinitions="*,*">
-                            <Border Grid.Column="0" Margin="0,0,8,0" Background="#0A0E17" CornerRadius="10" Padding="14">
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="REQUISITOS MÍNIMOS" FontSize="11" FontWeight="Bold" Foreground="#38BDF8"/>
-                                    <TextBlock Text="{Binding InspectedStoreGame.MinRequirementsSummary}" TextWrapping="Wrap" FontSize="12" Foreground="#CBD5E1"/>
-                                </StackPanel>
+        <!-- Toasts (top-right, below the top bar) -->
+        <ItemsControl IsVisible="{Binding IsAuthenticated}"
+                      ItemsSource="{Binding Toasts}"
+                      ZIndex="500"
+                      Width="360"
+                      Margin="0,66,20,0"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Top">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Margin="0,8,0,0"
+                            Background="{Binding BackgroundHex}"
+                            BorderBrush="{Binding AccentHex}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="14,12"
+                            BoxShadow="0 8 24 0 #66000000">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border Width="22" Height="22" CornerRadius="11" Background="{Binding AccentHex}" VerticalAlignment="Top">
+                                <TextBlock Text="{Binding Icon}" FontSize="12" FontWeight="Black" Foreground="#0A0E17" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
-                            <Border Grid.Column="1" Margin="8,0,0,0" Background="#0A0E17" CornerRadius="10" Padding="14">
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="REQUISITOS RECOMENDADOS" FontSize="11" FontWeight="Bold" Foreground="#FBBF24"/>
-                                    <TextBlock Text="{Binding InspectedStoreGame.RecRequirementsSummary}" TextWrapping="Wrap" FontSize="12" Foreground="#CBD5E1"/>
-                                </StackPanel>
-                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,8,0" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock IsVisible="{Binding HasTitle}" Text="{Binding Title}" FontWeight="Bold" Foreground="#F8FAFC" TextWrapping="Wrap"/>
+                                <TextBlock IsVisible="{Binding HasBody}" Text="{Binding Body}" FontSize="12" Foreground="#CBD5E1" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Button Grid.Column="2"
+                                    Classes="ghost"
+                                    Padding="4,0"
+                                    VerticalAlignment="Top"
+                                    FontSize="10"
+                                    Content="✕"
+                                    Command="{Binding $parent[Window].DataContext.DismissToastCommand}"
+                                    CommandParameter="{Binding}"/>
                         </Grid>
-
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <Button IsVisible="{Binding InspectedStoreGame.CanAcquireFree}"
-                                    Classes="primary"
-                                    Content="Adquirir Gratuitamente (R$ 0,00)"
-                                    Command="{Binding AcquireFreeGameCommand}"
-                                    CommandParameter="{Binding InspectedStoreGame}"/>
-                            <Button Classes="secondary"
-                                    Content="Abrir na Loja Web"
-                                    Command="{Binding OpenStoreGameWebCommand}"
-                                    CommandParameter="{Binding InspectedStoreGame}"/>
-                            <Button Classes="secondary"
-                                    Content="{Binding InspectedStoreGame.WishlistButtonText}"
-                                    Command="{Binding ToggleWishlistCommand}"
-                                    CommandParameter="{Binding InspectedStoreGame}"/>
-                        </StackPanel>
-                    </StackPanel>
-                </ScrollViewer>
-            </Border>
-        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
 
         <!-- Notifications Overlay Drawer -->
         <Grid IsVisible="{Binding IsNotificationsDrawerOpen}" Background="#80050810">

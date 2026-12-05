@@ -10,5 +10,6 @@
 
     <Application.Styles>
         <FluentTheme />
+        <StyleInclude Source="avares://Plataforma.Launcher/Themes/LauncherStyles.axaml" />
     </Application.Styles>
 </Application>

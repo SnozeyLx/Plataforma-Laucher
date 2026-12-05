@@ -1,28 +1,8 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Plataforma.Launcher.Services;
 
 namespace Plataforma.Launcher.ViewModels;
-
-public partial class StoreItemViewModel : ObservableObject
-{
-    [ObservableProperty]
-    private string name = string.Empty;
-
-    [ObservableProperty]
-    private string gameName = string.Empty;
-
-    [ObservableProperty]
-    private string rarity = string.Empty;
-
-    [ObservableProperty]
-    private string price = string.Empty;
-
-    [ObservableProperty]
-    private string trendLabel = "+4,2%";
-
-    [ObservableProperty]
-    private bool isPhaseTwoLocked = true;
-}
 
 public partial class StoreGameViewModel : ObservableObject
 {
@@ -95,16 +75,58 @@ public partial class StoreGameViewModel : ObservableObject
     [ObservableProperty]
     private string recRequirementsSummary = "Windows 11 64-bit · 16 GB RAM · SSD 10 GB";
 
+    [ObservableProperty]
+    private string? iconUrl;
+
+    [ObservableProperty]
+    private string? bannerUrl;
+
+    [ObservableProperty]
+    private int priceCents;
+
+    [ObservableProperty]
+    private int discountPercent;
+
+    [ObservableProperty]
+    private string category = string.Empty;
+
+    [ObservableProperty]
+    private DateTimeOffset? releaseDateUtc;
+
+    /// <summary>Wide art for cards and the hero: banner first, icon as fallback.</summary>
+    public string? ArtUrl => string.IsNullOrWhiteSpace(BannerUrl) ? IconUrl : BannerUrl;
+
+    public bool IsFree => PriceCents <= 0;
+
+    public int EffectivePriceCents => DisplayFormat.EffectivePriceCents(PriceCents, DiscountPercent);
+
+    public bool HasOriginalPrice => !IsFree && DiscountPercent > 0;
+
     public bool CanPurchase => !IsPurchased;
 
-    public bool CanAcquireFree =>
-        !IsPurchased && string.Equals(Price, "Gratuito", StringComparison.OrdinalIgnoreCase);
+    public bool CanAcquireFree => !IsPurchased && IsFree;
+
+    /// <summary>Paid and not owned yet: opens the checkout drawer.</summary>
+    public bool CanBuy => !IsPurchased && !IsFree;
+
+    public string BuyButtonText => $"Comprar · {Price}";
+
+    public string PlatformsText => string.Join(" · ", new[]
+    {
+        SupportsWindows ? "Windows" : null,
+        SupportsWebGl ? "Navegador" : null,
+        SupportsMobile ? "Mobile" : null
+    }.Where(item => item is not null));
+
+    public string ReleaseDateText => ReleaseDateUtc is { } date ? date.ToLocalTime().ToString("dd/MM/yyyy") : "Em breve";
 
     public bool HasDiscount => !string.IsNullOrWhiteSpace(Discount);
 
     public bool HasStudioSlug => !string.IsNullOrWhiteSpace(StudioSlug);
 
     public string WishlistButtonText => IsWishlisted ? "♥ Na Lista de Desejos" : "♡ Lista de Desejos";
+
+    public string WishlistGlyph => IsWishlisted ? "♥" : "♡";
 
     public string WebGlAccessText => !SupportsWebGl
         ? "Somente Desktop"
@@ -116,12 +138,38 @@ public partial class StoreGameViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CanPurchase));
         OnPropertyChanged(nameof(CanAcquireFree));
+        OnPropertyChanged(nameof(CanBuy));
         OnPropertyChanged(nameof(WebGlAccessText));
     }
 
-    partial void OnPriceChanged(string value) => OnPropertyChanged(nameof(CanAcquireFree));
+    partial void OnPriceChanged(string value) => OnPropertyChanged(nameof(BuyButtonText));
 
-    partial void OnIsWishlistedChanged(bool value) => OnPropertyChanged(nameof(WishlistButtonText));
+    partial void OnPriceCentsChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsFree));
+        OnPropertyChanged(nameof(EffectivePriceCents));
+        OnPropertyChanged(nameof(HasOriginalPrice));
+        OnPropertyChanged(nameof(CanAcquireFree));
+        OnPropertyChanged(nameof(CanBuy));
+    }
+
+    partial void OnDiscountPercentChanged(int value)
+    {
+        OnPropertyChanged(nameof(EffectivePriceCents));
+        OnPropertyChanged(nameof(HasOriginalPrice));
+    }
+
+    partial void OnIconUrlChanged(string? value) => OnPropertyChanged(nameof(ArtUrl));
+
+    partial void OnBannerUrlChanged(string? value) => OnPropertyChanged(nameof(ArtUrl));
+
+    partial void OnReleaseDateUtcChanged(DateTimeOffset? value) => OnPropertyChanged(nameof(ReleaseDateText));
+
+    partial void OnIsWishlistedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(WishlistButtonText));
+        OnPropertyChanged(nameof(WishlistGlyph));
+    }
 
     partial void OnSupportsWebGlChanged(bool value) => OnPropertyChanged(nameof(WebGlAccessText));
 

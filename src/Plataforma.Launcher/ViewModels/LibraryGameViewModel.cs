@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Plataforma.Launcher.Services;
 
 namespace Plataforma.Launcher.ViewModels;
 
@@ -80,7 +81,35 @@ public partial class LibraryGameViewModel : ObservableObject
     [ObservableProperty]
     private string recRequirementsSummary = "Windows 11 64-bit · 16 GB RAM · SSD 10 GB";
 
+    [ObservableProperty]
+    private string? iconUrl;
+
+    [ObservableProperty]
+    private DateTimeOffset? lastPlayedAtUtc;
+
+    [ObservableProperty]
+    private long totalPlaytimeSeconds;
+
     public ObservableCollection<string> ExecutableCandidates { get; } = [];
+
+    public bool HasPlayed => LastPlayedAtUtc is not null;
+
+    public bool HasIcon => !string.IsNullOrWhiteSpace(IconUrl);
+
+    /// <summary>"Jogado há 2 h · 3,5 h no total" or "Ainda não jogado".</summary>
+    public string PlaySummary => LastPlayedAtUtc is { } last
+        ? $"Jogado {DisplayFormat.RelativeTime(last)} · {DisplayFormat.Playtime(TotalPlaytimeSeconds)} no total"
+        : "Ainda não jogado";
+
+    partial void OnLastPlayedAtUtcChanged(DateTimeOffset? value)
+    {
+        OnPropertyChanged(nameof(HasPlayed));
+        OnPropertyChanged(nameof(PlaySummary));
+    }
+
+    partial void OnTotalPlaytimeSecondsChanged(long value) => OnPropertyChanged(nameof(PlaySummary));
+
+    partial void OnIconUrlChanged(string? value) => OnPropertyChanged(nameof(HasIcon));
 
     public bool HasStudioSlug => !string.IsNullOrWhiteSpace(StudioSlug);
 

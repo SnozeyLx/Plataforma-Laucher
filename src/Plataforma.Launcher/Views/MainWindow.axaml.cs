@@ -13,15 +13,6 @@ public partial class MainWindow : Window
         InitializeComponent();
     }
 
-    private void OnStoreSearchKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter && DataContext is MainViewModel vm)
-        {
-            e.Handled = true;
-            _ = vm.LoadStoreGamesCommand.ExecuteAsync(null);
-        }
-    }
-
     private void OnPlayerSearchKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Enter && DataContext is MainViewModel vm)

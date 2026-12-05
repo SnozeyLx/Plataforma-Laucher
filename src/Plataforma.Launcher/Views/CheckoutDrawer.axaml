@@ -1,0 +1,286 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Plataforma.Launcher.ViewModels"
+             xmlns:views="using:Plataforma.Launcher.Views"
+             xmlns:controls="using:Plataforma.Launcher.Controls"
+             x:Class="Plataforma.Launcher.Views.CheckoutDrawer"
+             x:DataType="vm:CheckoutViewModel"
+             x:CompileBindings="False">
+    <!-- DataContext: CheckoutViewModel -->
+    <Grid>
+        <Border Background="#BF0A0E17" PointerPressed="OnBackdropPressed"/>
+
+        <Border Width="440"
+                HorizontalAlignment="Right"
+                Background="#111827"
+                BorderBrush="#1F2937"
+                BorderThickness="1,0,0,0"
+                BoxShadow="-12 0 40 0 #80000000">
+            <Grid RowDefinitions="Auto,*,Auto">
+                <!-- Header + steps -->
+                <Border BorderBrush="#1F2937" BorderThickness="0,0,0,1" Padding="22,18">
+                    <StackPanel Spacing="14">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="{Binding HeaderTitle}" FontSize="18" FontWeight="Black" Foreground="#F8FAFC"/>
+                            <Button Grid.Column="1" Classes="ghost" Padding="8,4" Content="✕" Command="{Binding CloseCommand}"/>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="18">
+                            <StackPanel.Styles>
+                                <Style Selector="Border.step">
+                                    <Setter Property="Width" Value="20"/>
+                                    <Setter Property="Height" Value="20"/>
+                                    <Setter Property="CornerRadius" Value="10"/>
+                                    <Setter Property="Background" Value="#162033"/>
+                                </Style>
+                                <Style Selector="Border.step.on">
+                                    <Setter Property="Background" Value="#38BDF8"/>
+                                </Style>
+                                <Style Selector="Border.step TextBlock">
+                                    <Setter Property="FontSize" Value="10"/>
+                                    <Setter Property="FontWeight" Value="Black"/>
+                                    <Setter Property="Foreground" Value="#64748B"/>
+                                    <Setter Property="HorizontalAlignment" Value="Center"/>
+                                    <Setter Property="VerticalAlignment" Value="Center"/>
+                                </Style>
+                                <Style Selector="Border.step.on TextBlock">
+                                    <Setter Property="Foreground" Value="#0A0E17"/>
+                                </Style>
+                            </StackPanel.Styles>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Border Classes="step on">
+                                    <Panel>
+                                        <TextBlock Text="1" IsVisible="{Binding !IsStepOneDone}"/>
+                                        <TextBlock Text="✓" IsVisible="{Binding IsStepOneDone}"/>
+                                    </Panel>
+                                </Border>
+                                <TextBlock Text="Revisão" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Border Classes="step" Classes.on="{Binding IsStepTwoActive}">
+                                    <Panel>
+                                        <TextBlock Text="2" IsVisible="{Binding !IsStepTwoDone}"/>
+                                        <TextBlock Text="✓" IsVisible="{Binding IsStepTwoDone}"/>
+                                    </Panel>
+                                </Border>
+                                <TextBlock Text="Pagamento" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Border Classes="step" Classes.on="{Binding IsReceiptStep}">
+                                    <TextBlock Text="3"/>
+                                </Border>
+                                <TextBlock Text="Recibo" FontSize="12" Foreground="#CBD5E1" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Body -->
+                <ScrollViewer Grid.Row="1" Padding="22,18">
+                    <StackPanel Spacing="16">
+                        <!-- Item (review and payment steps) -->
+                        <Border Classes="inset" IsVisible="{Binding !IsReceiptStep}" Padding="12">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <Border Width="76" Height="44" CornerRadius="8" ClipToBounds="True" Background="{Binding Game.AccentHex}">
+                                    <Grid>
+                                        <TextBlock Text="{Binding Game.CoverInitial}" FontWeight="Black" Foreground="#0A0E17" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <controls:RemoteImage Url="{Binding Game.ArtUrl}"/>
+                                    </Grid>
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="{Binding Game.Title}" FontWeight="Bold" Foreground="#F8FAFC" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Game.StudioName}" FontSize="11" Foreground="#94A3B8"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                    <TextBlock Classes="strike" HorizontalAlignment="Right" IsVisible="{Binding Game.HasOriginalPrice}" Text="{Binding Game.OriginalPrice}"/>
+                                    <TextBlock Text="{Binding Game.Price}" FontWeight="Black" Foreground="#F8FAFC" HorizontalAlignment="Right"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <TextBlock IsVisible="{Binding IsReviewStep}"
+                                   Classes="muted"
+                                   Text="Depois da compra o jogo vai direto para a sua biblioteca, pronto para baixar."/>
+
+                        <!-- Payment method -->
+                        <StackPanel IsVisible="{Binding ShowMethodPicker}" Spacing="8">
+                            <TextBlock Classes="overline" Text="FORMA DE PAGAMENTO"/>
+                            <UniformGrid Columns="3">
+                                <Button Classes="pill"
+                                        Classes.active="{Binding IsWalletMethod}"
+                                        Margin="0,0,6,0"
+                                        Padding="8,10"
+                                        CornerRadius="10"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        Content="Saldo 🪙"
+                                        Command="{Binding SelectMethodCommand}"
+                                        CommandParameter="wallet"/>
+                                <Button Classes="pill"
+                                        Classes.active="{Binding IsPixMethod}"
+                                        Margin="3,0"
+                                        Padding="8,10"
+                                        CornerRadius="10"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        IsEnabled="{Binding PixAvailable}"
+                                        Content="Pix"
+                                        Command="{Binding SelectMethodCommand}"
+                                        CommandParameter="pix"/>
+                                <Button Classes="pill"
+                                        Margin="6,0,0,0"
+                                        Padding="8,6"
+                                        CornerRadius="10"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        IsEnabled="False">
+                                    <StackPanel>
+                                        <TextBlock Text="Cartão" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="em breve" FontSize="9" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </UniformGrid>
+                        </StackPanel>
+
+                        <!-- Balance -->
+                        <Border Classes="inset" IsVisible="{Binding ShowWalletPanel}">
+                            <StackPanel Spacing="10">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="Seu saldo ON FIRE" FontSize="13" Foreground="#94A3B8"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding BalanceText}" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="Saldo após a compra" FontSize="13" Foreground="#94A3B8"/>
+                                    <Panel Grid.Column="1">
+                                        <TextBlock Text="{Binding BalanceAfterText}" FontWeight="Bold" Foreground="#34D399" IsVisible="{Binding !HasMissing}"/>
+                                        <TextBlock Text="{Binding BalanceAfterText}" FontWeight="Bold" Foreground="#FDA4AF" IsVisible="{Binding HasMissing}"/>
+                                    </Panel>
+                                </Grid>
+                                <Border IsVisible="{Binding HasMissing}" Background="#2A1215" CornerRadius="8" Padding="10">
+                                    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#FECACA">
+                                        <Run Text="Faltam "/>
+                                        <Run Text="{Binding MissingText}" FontWeight="Bold"/>
+                                        <Run Text=". Use o Pix: a compra é concluída sozinha quando o pagamento for aprovado."/>
+                                    </TextBlock>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Pix explanation before the charge exists -->
+                        <Border Classes="inset" IsVisible="{Binding ShowPixIntro}">
+                            <StackPanel Spacing="8">
+                                <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="#E2E8F0">
+                                    <Run Text="Vamos gerar um Pix de "/>
+                                    <Run Text="{Binding PixAmountText}" FontWeight="Bold" Foreground="#7DD3FC"/>
+                                    <Run Text=". Quando o banco aprovar, o valor entra no seu saldo e a compra é concluída automaticamente."/>
+                                </TextBlock>
+                                <TextBlock IsVisible="{Binding PixLeavesChange}"
+                                           Classes="muted"
+                                           Text="{Binding PixMinimumText, StringFormat='A recarga mínima é {0}; o que sobrar fica no seu saldo.'}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Pix charge -->
+                        <Panel IsVisible="{Binding ShowPixPanel}">
+                            <views:PixPanel DataContext="{Binding Pix}"/>
+                        </Panel>
+
+                        <!-- Receipt -->
+                        <StackPanel IsVisible="{Binding IsReceiptStep}" Spacing="16">
+                            <StackPanel Spacing="10" HorizontalAlignment="Center" Margin="0,10,0,0">
+                                <Border Width="56" Height="56" CornerRadius="28" Background="#34D399" HorizontalAlignment="Center">
+                                    <TextBlock Text="✓" FontSize="26" FontWeight="Black" Foreground="#052E16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="{Binding ReceiptMessage}" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC" TextAlignment="Center" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <Border Classes="inset">
+                                <StackPanel Spacing="10">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="{Binding Game.Title}" Foreground="#E2E8F0"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Game.Price}" Foreground="#E2E8F0"/>
+                                    </Grid>
+                                    <Border Height="1" Background="#1F2937"/>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="Total pago" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding ReceiptTotalText}" FontWeight="Black" Foreground="#F8FAFC"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding ReceiptMethodText}" FontSize="11" Foreground="#64748B"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <Border IsVisible="{Binding HasError}" Background="#2A1215" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="8" Padding="12">
+                            <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" FontSize="12" Foreground="#FCA5A5"/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Footer -->
+                <Border Grid.Row="2" BorderBrush="#1F2937" BorderThickness="0,1,0,0" Padding="22,16">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ShowTotal}">
+                            <TextBlock Text="Total" FontSize="14" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding TotalText}" FontSize="22" FontWeight="Black" Foreground="#F8FAFC"/>
+                        </Grid>
+
+                        <Button IsVisible="{Binding IsReviewStep}"
+                                Classes="primary"
+                                Padding="16,12"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                IsEnabled="{Binding !IsSubmitting}"
+                                Content="{Binding ReviewPrimaryText}"
+                                Command="{Binding ReviewPrimaryCommand}"/>
+
+                        <Button IsVisible="{Binding ShowWalletPanel}"
+                                Classes="primary"
+                                Padding="16,12"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                IsEnabled="{Binding CanPayWithWallet}"
+                                Content="{Binding PayWithWalletText}"
+                                Command="{Binding PayWithWalletCommand}"/>
+
+                        <Button IsVisible="{Binding ShowPixIntro}"
+                                Classes="sky"
+                                Padding="16,12"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                IsEnabled="{Binding !Pix.IsCreating}"
+                                Content="{Binding CreatePixText}"
+                                Command="{Binding CreatePixCommand}"/>
+
+                        <StackPanel IsVisible="{Binding IsWaitingPix}" Orientation="Horizontal" Spacing="10">
+                            <Border Width="8" Height="8" CornerRadius="4" Background="#FBBF24" VerticalAlignment="Top" Margin="0,5,0,0"/>
+                            <TextBlock TextWrapping="Wrap"
+                                       MaxWidth="370"
+                                       FontSize="12"
+                                       Foreground="#CBD5E1"
+                                       Text="Aguardando o pagamento… esta tela muda sozinha quando o Pix for aprovado. Se fechar, o valor entra no seu saldo e você conclui a compra depois."/>
+                        </StackPanel>
+
+                        <Button IsVisible="{Binding ShowMethodPicker}"
+                                Classes="ghost"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                Content="← Voltar"
+                                Command="{Binding BackToReviewCommand}"/>
+
+                        <StackPanel IsVisible="{Binding IsReceiptStep}" Spacing="8">
+                            <Button Classes="primary"
+                                    Padding="16,12"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    Content="Ver na biblioteca"
+                                    Command="{Binding OpenLibraryCommand}"/>
+                            <Button Classes="secondary"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    Content="Continuar na loja"
+                                    Command="{Binding CloseCommand}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

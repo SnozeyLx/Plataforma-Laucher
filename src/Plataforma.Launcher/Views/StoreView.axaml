@@ -1,0 +1,392 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Plataforma.Launcher.ViewModels"
+             xmlns:views="using:Plataforma.Launcher.Views"
+             xmlns:controls="using:Plataforma.Launcher.Controls"
+             x:Class="Plataforma.Launcher.Views.StoreView"
+             x:DataType="vm:MainViewModel"
+             x:CompileBindings="False">
+
+    <UserControl.Resources>
+        <!-- Store tile shared by the catalog, the top sellers row and the studio page -->
+        <DataTemplate x:Key="StoreTile">
+            <Button Classes="tile"
+                    Width="264"
+                    Margin="0,0,16,16"
+                    Command="{Binding $parent[Window].DataContext.OpenStoreGameDetailCommand}"
+                    CommandParameter="{Binding}">
+                <StackPanel>
+                    <Border Height="138" CornerRadius="12,12,0,0" ClipToBounds="True">
+                        <Grid>
+                            <Border Background="{Binding AccentHex}" Opacity="0.28"/>
+                            <TextBlock Text="{Binding CoverInitial}"
+                                       FontSize="54"
+                                       FontWeight="Black"
+                                       Foreground="#F8FAFC"
+                                       Opacity="0.35"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"/>
+                            <controls:RemoteImage Url="{Binding ArtUrl}"/>
+                            <Border Classes="discount"
+                                    IsVisible="{Binding HasOriginalPrice}"
+                                    Margin="10"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Top">
+                                <TextBlock Text="{Binding Discount}"/>
+                            </Border>
+                            <Border IsVisible="{Binding IsPurchased}"
+                                    Margin="10"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    Background="#E60A0E17"
+                                    CornerRadius="6"
+                                    Padding="7,2">
+                                <TextBlock Text="✓ NA BIBLIOTECA" FontSize="10" FontWeight="Black" Foreground="#34D399"/>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <StackPanel Margin="14,12,14,14" Spacing="3">
+                        <TextBlock Text="{Binding Title}"
+                                   FontSize="15"
+                                   FontWeight="Bold"
+                                   Foreground="#F8FAFC"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding StudioName}" FontSize="11" Foreground="#FBBF24"/>
+                        <TextBlock Text="{Binding Tagline}"
+                                   Classes="muted"
+                                   Height="32"
+                                   MaxLines="2"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <TextBlock Classes="strike"
+                                           Text="{Binding OriginalPrice}"
+                                           IsVisible="{Binding HasOriginalPrice}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding Price}" FontSize="15" FontWeight="Black" Foreground="#F8FAFC"/>
+                            </StackPanel>
+                            <Button Grid.Column="1"
+                                    Classes="ghost"
+                                    Padding="8,2"
+                                    FontSize="16"
+                                    Foreground="#F97316"
+                                    ToolTip.Tip="Lista de desejos"
+                                    IsVisible="{Binding !IsPurchased}"
+                                    Content="{Binding WishlistGlyph}"
+                                    Command="{Binding $parent[Window].DataContext.ToggleWishlistCommand}"
+                                    CommandParameter="{Binding}"/>
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <!-- ============================ STORE HOME / CATALOG ============================ -->
+        <ScrollViewer IsVisible="{Binding IsStoreCatalogVisible}" Padding="24,20">
+            <StackPanel Spacing="22">
+                <!-- Search & filters -->
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Classes="input"
+                                 PlaceholderText="Buscar jogos ou produtoras na Loja ON FIRE..."
+                                 KeyDown="OnStoreSearchKeyDown"
+                                 Text="{Binding StoreSearchQuery}"/>
+                        <Button Grid.Column="1"
+                                Margin="10,0,0,0"
+                                Classes="primary"
+                                Content="Buscar"
+                                Command="{Binding LoadStoreGamesCommand}"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <ItemsControl ItemsSource="{Binding StoreCategories}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Classes="pill"
+                                            Margin="0,0,6,6"
+                                            Content="{Binding}"
+                                            Command="{Binding $parent[Window].DataContext.SetStoreCategoryCommand}"
+                                            CommandParameter="{Binding}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ItemsControl Grid.Column="1" ItemsSource="{Binding StorePlatforms}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="6"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Classes="ghost"
+                                            Padding="10,5"
+                                            FontSize="12"
+                                            Content="{Binding}"
+                                            Command="{Binding $parent[Window].DataContext.SetStorePlatformCommand}"
+                                            CommandParameter="{Binding}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </StackPanel>
+
+                <!-- Hero carousel -->
+                <Border IsVisible="{Binding ShowStoreHome}">
+                    <Border IsVisible="{Binding HasHeroGame}"
+                            Height="340"
+                            CornerRadius="16"
+                            ClipToBounds="True"
+                            BorderBrush="#1F2937"
+                            BorderThickness="1">
+                        <Grid>
+                            <Border Background="{Binding HeroGame.AccentHex}" Opacity="0.3"/>
+                            <controls:RemoteImage Url="{Binding HeroGame.ArtUrl}"/>
+                            <Border>
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                                        <GradientStop Color="#F20A0E17" Offset="0"/>
+                                        <GradientStop Color="#B30A0E17" Offset="0.45"/>
+                                        <GradientStop Color="#000A0E17" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
+                            <StackPanel Margin="32" MaxWidth="520" HorizontalAlignment="Left" VerticalAlignment="Bottom" Spacing="10">
+                                <Border Classes="tag" HorizontalAlignment="Left" Background="#33F97316">
+                                    <TextBlock Text="🔥 EM DESTAQUE" Foreground="#FDBA74"/>
+                                </Border>
+                                <TextBlock Text="{Binding HeroGame.Title}"
+                                           FontSize="34"
+                                           FontWeight="Black"
+                                           Foreground="#F8FAFC"
+                                           TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding HeroGame.Tagline}"
+                                           FontSize="14"
+                                           Foreground="#CBD5E1"
+                                           TextWrapping="Wrap"
+                                           MaxLines="2"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Border Classes="discount" IsVisible="{Binding HeroGame.HasOriginalPrice}">
+                                        <TextBlock Text="{Binding HeroGame.Discount}"/>
+                                    </Border>
+                                    <TextBlock Classes="strike"
+                                               VerticalAlignment="Center"
+                                               IsVisible="{Binding HeroGame.HasOriginalPrice}"
+                                               Text="{Binding HeroGame.OriginalPrice}"/>
+                                    <TextBlock Text="{Binding HeroGame.Price}" FontSize="20" FontWeight="Black" Foreground="#F8FAFC"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
+                                    <Button Classes="primary"
+                                            Content="Ver página do jogo"
+                                            Command="{Binding OpenStoreGameDetailCommand}"
+                                            CommandParameter="{Binding HeroGame}"/>
+                                    <Button Classes="secondary"
+                                            IsVisible="{Binding HeroGame.CanBuy}"
+                                            Content="{Binding HeroGame.BuyButtonText}"
+                                            Command="{Binding OpenCheckoutCommand}"
+                                            CommandParameter="{Binding HeroGame}"/>
+                                    <Button Classes="secondary"
+                                            IsVisible="{Binding HeroGame.CanAcquireFree}"
+                                            Content="Adquirir grátis"
+                                            Command="{Binding AcquireFreeGameCommand}"
+                                            CommandParameter="{Binding HeroGame}"/>
+                                    <Button Classes="secondary"
+                                            IsVisible="{Binding HeroGame.IsPurchased}"
+                                            Content="✓ Na biblioteca"
+                                            Command="{Binding OpenInLibraryCommand}"
+                                            CommandParameter="{Binding HeroGame.Slug}"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel IsVisible="{Binding HasManyFeatured}"
+                                        Orientation="Horizontal"
+                                        Spacing="8"
+                                        Margin="20"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Bottom">
+                                <Button Classes="secondary" Padding="12,6" Content="‹" FontSize="16" Command="{Binding PreviousHeroCommand}"/>
+                                <Border Background="#CC0A0E17" CornerRadius="8" Padding="10,6" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding HeroPositionText}" FontSize="12" Foreground="#CBD5E1"/>
+                                </Border>
+                                <Button Classes="secondary" Padding="12,6" Content="›" FontSize="16" Command="{Binding NextHeroCommand}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Border>
+
+                <!-- Continue playing -->
+                <StackPanel Spacing="12">
+                    <StackPanel.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="ShowStoreHome"/>
+                            <Binding Path="HasContinuePlaying"/>
+                        </MultiBinding>
+                    </StackPanel.IsVisible>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="section-title" Text="Continuar jogando"/>
+                        <Button Grid.Column="1"
+                                Classes="ghost"
+                                Foreground="#38BDF8"
+                                Content="Ver biblioteca →"
+                                Command="{Binding SetSectionCommand}"
+                                CommandParameter="Library"/>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding ContinuePlaying}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="4"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Classes="card" Padding="12" Margin="0,0,12,0">
+                                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                                        <Border Width="52" Height="52" CornerRadius="10" ClipToBounds="True" Background="{Binding CoverAccentHex}">
+                                            <Grid>
+                                                <TextBlock Text="{Binding CoverInitial}"
+                                                           FontSize="22"
+                                                           FontWeight="Black"
+                                                           Foreground="#0A0E17"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"/>
+                                                <controls:RemoteImage Url="{Binding IconUrl}"/>
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="{Binding Title}"
+                                                       FontSize="14"
+                                                       FontWeight="Bold"
+                                                       Foreground="#F8FAFC"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding PlaySummary}"
+                                                       FontSize="11"
+                                                       Foreground="#94A3B8"
+                                                       TextWrapping="Wrap"
+                                                       MaxLines="2"/>
+                                        </StackPanel>
+                                        <Button Grid.Row="1"
+                                                Grid.ColumnSpan="2"
+                                                Margin="0,12,0,0"
+                                                Classes="primary"
+                                                Padding="10,7"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Center"
+                                                Content="{Binding PlayActionLabel}"
+                                                Command="{Binding $parent[Window].DataContext.PlayPrimaryActionCommand}"
+                                                CommandParameter="{Binding}"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <!-- Top sellers -->
+                <StackPanel Spacing="12">
+                    <StackPanel.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="ShowStoreHome"/>
+                            <Binding Path="HasTopSellers"/>
+                        </MultiBinding>
+                    </StackPanel.IsVisible>
+                    <StackPanel Spacing="2">
+                        <TextBlock Classes="section-title" Text="Mais vendidos"/>
+                        <TextBlock Classes="muted" Text="Os jogos mais comprados nos últimos 30 dias."/>
+                    </StackPanel>
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding TopSellers}" ItemTemplate="{StaticResource StoreTile}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
+
+                <!-- Catalog grid -->
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="section-title" Text="{Binding StoreGridTitle}"/>
+                        <Button Grid.Column="1"
+                                Classes="ghost"
+                                Foreground="#38BDF8"
+                                IsVisible="{Binding IsStoreFiltered}"
+                                Content="Limpar filtros ✕"
+                                Command="{Binding ClearStoreFiltersCommand}"/>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding StoreGames}" ItemTemplate="{StaticResource StoreTile}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ============================ STUDIO PAGE ============================ -->
+        <ScrollViewer IsVisible="{Binding IsStudioDetailOpen}" Padding="24,20">
+            <StackPanel Spacing="18">
+                <Button Classes="secondary"
+                        HorizontalAlignment="Left"
+                        Content="← Voltar para a loja"
+                        Command="{Binding CloseStudioCommand}"/>
+
+                <Border Background="#162033"
+                        BorderBrush="#1F2937"
+                        BorderThickness="1"
+                        CornerRadius="14"
+                        Padding="24">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="6">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{Binding CurrentStudioDetail.Name}"
+                                           FontSize="24"
+                                           FontWeight="Black"
+                                           Foreground="#F8FAFC"/>
+                                <Border IsVisible="{Binding CurrentStudioDetail.IsVerified}"
+                                        Background="#38BDF8"
+                                        CornerRadius="6"
+                                        Padding="8,2"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="✓ Verificada" FontSize="11" FontWeight="Bold" Foreground="#0A0E17"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="{Binding CurrentStudioDetail.Description}"
+                                       TextWrapping="Wrap"
+                                       FontSize="13"
+                                       Foreground="#CBD5E1"/>
+                            <TextBlock Text="{Binding CurrentStudioDetail.FollowerSummary}" FontSize="12" Foreground="#FBBF24"/>
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Classes="primary"
+                                VerticalAlignment="Center"
+                                Content="{Binding CurrentStudioDetail.FollowButtonText}"
+                                Command="{Binding ToggleFollowStudioCommand}"/>
+                    </Grid>
+                </Border>
+
+                <TextBlock Classes="overline" Text="JOGOS DA PRODUTORA"/>
+                <ItemsControl ItemsSource="{Binding CurrentStudioDetail.Games}" ItemTemplate="{StaticResource StoreTile}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ============================ GAME PAGE ============================ -->
+        <Panel IsVisible="{Binding IsGameDetailOpen}">
+            <views:GameDetailView DataContext="{Binding GameDetail}"/>
+        </Panel>
+    </Grid>
+</UserControl>

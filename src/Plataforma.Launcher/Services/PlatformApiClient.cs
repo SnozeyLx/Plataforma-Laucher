@@ -548,6 +548,158 @@ public sealed class PlatformApiClient(HttpClient httpClient)
         await EnsureSuccessAsync(response, "Não foi possível marcar conversa como lida.", cancellationToken);
     }
 
+    public async Task<CurrentUserResponse> GetCurrentUserAsync(CancellationToken cancellationToken)
+    {
+        EnsureAuthenticated();
+        var response = await _httpClient.GetAsync("api/auth/me", cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível carregar sua conta.", cancellationToken);
+        return await response.Content.ReadFromJsonAsync<CurrentUserResponse>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("A resposta da conta está vazia.");
+    }
+
+    public async Task<IReadOnlyList<StoreGameCardResponse>> GetTopSellersAsync(
+        int days,
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        var response = await _httpClient.GetAsync($"api/store/top-sellers?days={days}&limit={limit}", cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível carregar os mais vendidos.", cancellationToken);
+        return await response.Content.ReadFromJsonAsync<IReadOnlyList<StoreGameCardResponse>>(JsonOptions, cancellationToken) ?? [];
+    }
+
+    public async Task<WalletSummaryResponse> GetWalletAsync(CancellationToken cancellationToken)
+    {
+        EnsureAuthenticated();
+        var response = await _httpClient.GetAsync("api/wallet", cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível carregar sua carteira.", cancellationToken);
+        return await response.Content.ReadFromJsonAsync<WalletSummaryResponse>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("A resposta da carteira está vazia.");
+    }
+
+    public async Task<IReadOnlyList<WalletTransactionResponse>> GetWalletTransactionsAsync(
+        int limit,
+        CancellationToken cancellationToken)
+    {
+        EnsureAuthenticated();
+        var response = await _httpClient.GetAsync($"api/wallet/transactions?limit={limit}", cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível carregar o extrato.", cancellationToken);
+        return await response.Content.ReadFromJsonAsync<IReadOnlyList<WalletTransactionResponse>>(JsonOptions, cancellationToken) ?? [];
+    }
+
+    public async Task<WalletDepositResponse> CreateDepositAsync(int amountCents, CancellationToken cancellationToken)
+    {
+        EnsureAuthenticated();
+        var response = await _httpClient.PostAsJsonAsync(
+            "api/wallet/deposits",
+            new CreateDepositRequest(amountCents),
+            JsonOptions,
+            cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível gerar o Pix.", cancellationToken);
+        return await response.Content.ReadFromJsonAsync<WalletDepositResponse>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("A resposta do Pix está vazia.");
+    }
+
+    public async Task<WalletDepositResponse> GetDepositAsync(Guid depositId, CancellationToken cancellationToken)
+    {
+        EnsureAuthenticated();
+        var response = await _httpClient.GetAsync($"api/wallet/deposits/{depositId}", cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível consultar o Pix.", cancellationToken);
+        return await response.Content.ReadFromJsonAsync<WalletDepositResponse>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("A resposta do Pix está vazia.");
+    }
+
+    public async Task<GameReviewPageResponse> GetReviewsAsync(
+        string gameSlug,
+        string? filter,
+        string? cursor,
+        CancellationToken cancellationToken)
+    {
+        var query = new List<string> { "limit=10" };
+        if (!string.IsNullOrWhiteSpace(filter))
+        {
+            query.Add($"filter={Uri.EscapeDataString(filter)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(cursor))
+        {
+            query.Add($"cursor={Uri.EscapeDataString(cursor)}");
+        }
+
+        var response = await _httpClient.GetAsync(
+            $"api/store/games/{Uri.EscapeDataString(gameSlug)}/reviews?{string.Join('&', query)}",
+            cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível carregar as avaliações.", cancellationToken);
+        return await response.Content.ReadFromJsonAsync<GameReviewPageResponse>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("A resposta das avaliações está vazia.");
+    }
+
+    public async Task<GameReviewResponse> UpsertReviewAsync(
+        string gameSlug,
+        UpsertGameReviewRequest request,
+        CancellationToken cancellationToken)
+    {
+        EnsureAuthenticated();
+        var response = await _httpClient.PutAsJsonAsync(
+            $"api/store/games/{Uri.EscapeDataString(gameSlug)}/reviews",
+            request,
+            JsonOptions,
+            cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível salvar sua avaliação.", cancellationToken);
+        return await response.Content.ReadFromJsonAsync<GameReviewResponse>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("A resposta da avaliação está vazia.");
+    }
+
+    public async Task DeleteReviewAsync(string gameSlug, CancellationToken cancellationToken)
+    {
+        EnsureAuthenticated();
+        var response = await _httpClient.DeleteAsync(
+            $"api/store/games/{Uri.EscapeDataString(gameSlug)}/reviews",
+            cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível remover sua avaliação.", cancellationToken);
+    }
+
+    public async Task<GameCommentPageResponse> GetCommentsAsync(
+        string gameSlug,
+        string? cursor,
+        CancellationToken cancellationToken)
+    {
+        var path = $"api/store/games/{Uri.EscapeDataString(gameSlug)}/comments?limit=20";
+        if (!string.IsNullOrWhiteSpace(cursor))
+        {
+            path += $"&cursor={Uri.EscapeDataString(cursor)}";
+        }
+
+        var response = await _httpClient.GetAsync(path, cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível carregar os comentários.", cancellationToken);
+        return await response.Content.ReadFromJsonAsync<GameCommentPageResponse>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("A resposta dos comentários está vazia.");
+    }
+
+    public async Task<GameCommentResponse> CreateCommentAsync(
+        string gameSlug,
+        string body,
+        CancellationToken cancellationToken)
+    {
+        EnsureAuthenticated();
+        var response = await _httpClient.PostAsJsonAsync(
+            $"api/store/games/{Uri.EscapeDataString(gameSlug)}/comments",
+            new CreateGameCommentRequest(body),
+            JsonOptions,
+            cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível publicar o comentário.", cancellationToken);
+        return await response.Content.ReadFromJsonAsync<GameCommentResponse>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("A resposta do comentário está vazia.");
+    }
+
+    public async Task DeleteCommentAsync(string gameSlug, Guid commentId, CancellationToken cancellationToken)
+    {
+        EnsureAuthenticated();
+        var response = await _httpClient.DeleteAsync(
+            $"api/store/games/{Uri.EscapeDataString(gameSlug)}/comments/{commentId}",
+            cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível remover o comentário.", cancellationToken);
+    }
+
     private void EnsureAuthenticated()
     {
         if (_tokens is null || string.IsNullOrWhiteSpace(_tokens.AccessToken))
