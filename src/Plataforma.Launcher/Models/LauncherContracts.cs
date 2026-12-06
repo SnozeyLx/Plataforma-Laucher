@@ -6,6 +6,13 @@ public sealed record LoginRequest(
     string? DeviceName = null,
     string? ClientPlatform = null);
 
+public sealed record TwoFactorLoginRequest(
+    string ChallengeToken,
+    string? Code = null,
+    string? RecoveryCode = null,
+    string? DeviceName = null,
+    string? ClientPlatform = null);
+
 public sealed record AuthTokensResponse(
     string TokenType,
     string AccessToken,

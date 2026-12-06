@@ -46,6 +46,35 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string password = string.Empty;
 
+    // Second login step (2FA): shown when the password is right and the account has 2FA on.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsPasswordStep))]
+    private bool isTwoFactorStep;
+
+    [ObservableProperty]
+    private string twoFactorCode = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TwoFactorPrompt))]
+    [NotifyPropertyChangedFor(nameof(TwoFactorFieldLabel))]
+    [NotifyPropertyChangedFor(nameof(TwoFactorPlaceholder))]
+    [NotifyPropertyChangedFor(nameof(TwoFactorToggleText))]
+    private bool useRecoveryCode;
+
+    public bool IsPasswordStep => !IsTwoFactorStep;
+
+    public string TwoFactorPrompt => UseRecoveryCode
+        ? "Digite um dos códigos de recuperação que você guardou ao ativar a 2FA. Cada código funciona uma única vez."
+        : "Abra o aplicativo autenticador no celular e digite o código de 6 dígitos da ON FIRE.";
+
+    public string TwoFactorFieldLabel => UseRecoveryCode ? "CÓDIGO DE RECUPERAÇÃO" : "CÓDIGO DO APLICATIVO";
+
+    public string TwoFactorPlaceholder => UseRecoveryCode ? "XXXXX-XXXXX" : "000000";
+
+    public string TwoFactorToggleText => UseRecoveryCode
+        ? "Usar o código do aplicativo"
+        : "Sem acesso ao celular? Usar código de recuperação";
+
     [ObservableProperty]
     private bool rememberEmail = true;
 
@@ -607,21 +636,18 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            await _apiClient.LoginAsync(Email, Password, CancellationToken.None);
+            var needsCode = await _apiClient.LoginAsync(Email, Password, CancellationToken.None);
             Password = string.Empty;
             PersistLauncherSettings();
-
-            StartupGateStatus = "Sincronizando biblioteca, loja e amigos...";
-            await LoadAuthenticatedStateAsync(CancellationToken.None);
-            IsAuthenticated = true;
-
-            if (!string.IsNullOrWhiteSpace(_pendingLaunchUri))
+            if (needsCode)
             {
-                var uri = _pendingLaunchUri;
-                _pendingLaunchUri = null;
-                IsStartupUpdateGateVisible = false;
-                await HandleLaunchUriAsync(uri, CancellationToken.None);
+                TwoFactorCode = string.Empty;
+                UseRecoveryCode = false;
+                IsTwoFactorStep = true;
+                return;
             }
+
+            await FinishLoginAsync();
         }
         catch (Exception exception)
         {
@@ -632,6 +658,81 @@ public partial class MainViewModel : ObservableObject
         {
             IsBusy = false;
             IsStartupUpdateGateVisible = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task SubmitTwoFactorAsync()
+    {
+        ErrorMessage = string.Empty;
+        StatusMessage = string.Empty;
+        if (string.IsNullOrWhiteSpace(TwoFactorCode))
+        {
+            ErrorMessage = UseRecoveryCode ? "Digite um código de recuperação." : "Digite o código de 6 dígitos do aplicativo.";
+            return;
+        }
+
+        IsBusy = true;
+        IsStartupUpdateGateVisible = true;
+        StartupGateTitle = "ON FIRE Launcher";
+        StartupGateStatus = "Verificando o código...";
+        try
+        {
+            await _apiClient.CompleteTwoFactorLoginAsync(
+                UseRecoveryCode ? null : TwoFactorCode,
+                UseRecoveryCode ? TwoFactorCode : null,
+                CancellationToken.None);
+            IsTwoFactorStep = false;
+            TwoFactorCode = string.Empty;
+            await FinishLoginAsync();
+        }
+        catch (Exception exception)
+        {
+            IsAuthenticated = false;
+            ErrorMessage = MapFriendlyError(exception, "Código inválido.");
+            TwoFactorCode = string.Empty;
+            // Expired challenge (5 min) or password changed: back to e-mail and password.
+            if (ErrorMessage.StartsWith("A verificação expirou", StringComparison.Ordinal))
+            {
+                IsTwoFactorStep = false;
+            }
+        }
+        finally
+        {
+            IsBusy = false;
+            IsStartupUpdateGateVisible = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleRecoveryCode()
+    {
+        UseRecoveryCode = !UseRecoveryCode;
+        TwoFactorCode = string.Empty;
+        ErrorMessage = string.Empty;
+    }
+
+    [RelayCommand]
+    private void CancelTwoFactor()
+    {
+        _apiClient.CancelTwoFactorLogin();
+        IsTwoFactorStep = false;
+        TwoFactorCode = string.Empty;
+        ErrorMessage = string.Empty;
+    }
+
+    private async Task FinishLoginAsync()
+    {
+        StartupGateStatus = "Sincronizando biblioteca, loja e amigos...";
+        await LoadAuthenticatedStateAsync(CancellationToken.None);
+        IsAuthenticated = true;
+
+        if (!string.IsNullOrWhiteSpace(_pendingLaunchUri))
+        {
+            var uri = _pendingLaunchUri;
+            _pendingLaunchUri = null;
+            IsStartupUpdateGateVisible = false;
+            await HandleLaunchUriAsync(uri, CancellationToken.None);
         }
     }
 

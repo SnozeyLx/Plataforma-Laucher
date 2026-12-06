@@ -31,8 +31,15 @@ public sealed class PlatformApiClient(HttpClient httpClient)
     /// </summary>
     public Uri? BaseAddress => _httpClient.BaseAddress;
 
-    public async Task LoginAsync(string email, string password, CancellationToken cancellationToken)
+    private string? _twoFactorChallenge;
+
+    /// <summary>
+    /// Signs in with e-mail and password. Returns <c>true</c> when the account has 2FA on: the password was
+    /// accepted and <see cref="CompleteTwoFactorLoginAsync"/> must be called with the authenticator code.
+    /// </summary>
+    public async Task<bool> LoginAsync(string email, string password, CancellationToken cancellationToken)
     {
+        _twoFactorChallenge = null;
         var response = await _httpClient.PostAsJsonAsync(
             "api/auth/login",
             new LoginRequest(
@@ -42,13 +49,76 @@ public sealed class PlatformApiClient(HttpClient httpClient)
                 ClientPlatform: "WindowsLauncher"),
             JsonOptions,
             cancellationToken);
-        await EnsureSuccessAsync(response, "Não foi possível entrar com essas credenciais.", cancellationToken);
 
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+        {
+            var challenge = await TryReadTwoFactorChallengeAsync(response, cancellationToken);
+            if (challenge is not null)
+            {
+                _twoFactorChallenge = challenge;
+                return true;
+            }
+        }
+
+        await EnsureSuccessAsync(response, "Não foi possível entrar com essas credenciais.", cancellationToken);
+        await StoreTokensAsync(response, cancellationToken);
+        return false;
+    }
+
+    /// <summary>Second login step: the 6-digit authenticator code or a recovery code.</summary>
+    public async Task CompleteTwoFactorLoginAsync(string? code, string? recoveryCode, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(_twoFactorChallenge))
+        {
+            throw new InvalidOperationException("A verificação expirou. Entre com e-mail e senha novamente.");
+        }
+
+        var response = await _httpClient.PostAsJsonAsync(
+            "api/auth/login/2fa",
+            new TwoFactorLoginRequest(
+                _twoFactorChallenge,
+                string.IsNullOrWhiteSpace(code) ? null : code.Replace(" ", string.Empty, StringComparison.Ordinal),
+                string.IsNullOrWhiteSpace(recoveryCode) ? null : recoveryCode.Trim(),
+                DeviceName: Environment.MachineName,
+                ClientPlatform: "WindowsLauncher"),
+            JsonOptions,
+            cancellationToken);
+        await EnsureSuccessAsync(response, "Código inválido.", cancellationToken);
+        await StoreTokensAsync(response, cancellationToken);
+        _twoFactorChallenge = null;
+    }
+
+    /// <summary>Forgets a pending 2FA challenge (user went back to the password step).</summary>
+    public void CancelTwoFactorLogin() => _twoFactorChallenge = null;
+
+    private async Task StoreTokensAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
         var tokens = await response.Content.ReadFromJsonAsync<AuthTokensResponse>(JsonOptions, cancellationToken)
             ?? throw new InvalidOperationException("A resposta de autenticação está vazia.");
         _tokens = tokens;
         _httpClient.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
+    }
+
+    private static async Task<string?> TryReadTwoFactorChallengeAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            using var document = System.Text.Json.JsonDocument.Parse(body);
+            var root = document.RootElement;
+            return root.ValueKind == System.Text.Json.JsonValueKind.Object
+                && root.TryGetProperty("twoFactorRequired", out var required)
+                && required.ValueKind == System.Text.Json.JsonValueKind.True
+                && root.TryGetProperty("challengeToken", out var token)
+                && token.ValueKind == System.Text.Json.JsonValueKind.String
+                    ? token.GetString()
+                    : null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
     }
 
     public async Task CheckConnectivityAsync(CancellationToken cancellationToken)

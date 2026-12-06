@@ -80,32 +80,70 @@
                         </DockPanel>
                     </Border>
 
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="E-MAIL" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
-                        <TextBox Classes="input"
-                                 PlaceholderText="voce@exemplo.com"
-                                 Text="{Binding Email}"/>
+                    <StackPanel Spacing="18" IsVisible="{Binding IsPasswordStep}">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="E-MAIL" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                            <TextBox Classes="input"
+                                     PlaceholderText="voce@exemplo.com"
+                                     Text="{Binding Email}"/>
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="SENHA" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                            <TextBox Classes="input"
+                                     PasswordChar="•"
+                                     PlaceholderText="Sua senha ON FIRE"
+                                     Text="{Binding Password}"/>
+                        </StackPanel>
+
+                        <Grid ColumnDefinitions="*,Auto">
+                            <CheckBox Content="Lembrar meu e-mail"
+                                      IsChecked="{Binding RememberEmail}"
+                                      Foreground="#CBD5E1"/>
+                            <Button Grid.Column="1"
+                                    Classes="ghost"
+                                    Padding="6,4"
+                                    Content="Esqueci minha senha"
+                                    Foreground="#38BDF8"
+                                    Command="{Binding ForgotPasswordCommand}"/>
+                        </Grid>
                     </StackPanel>
 
-                    <StackPanel Spacing="6">
-                        <TextBlock Text="SENHA" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
-                        <TextBox Classes="input"
-                                 PasswordChar="•"
-                                 PlaceholderText="Sua senha ON FIRE"
-                                 Text="{Binding Password}"/>
+                    <!-- Second step (2FA): password accepted, the account asks for the authenticator code. -->
+                    <StackPanel Spacing="12" IsVisible="{Binding IsTwoFactorStep}">
+                        <TextBlock Text="Verificação em 2 etapas"
+                                   FontSize="18"
+                                   FontWeight="Bold"
+                                   Foreground="#F8FAFC"/>
+                        <TextBlock Text="{Binding TwoFactorPrompt}"
+                                   TextWrapping="Wrap"
+                                   FontSize="12"
+                                   Foreground="#94A3B8"/>
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="{Binding TwoFactorFieldLabel}" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                            <TextBox Classes="input"
+                                     HorizontalContentAlignment="Center"
+                                     FontSize="20"
+                                     FontFamily="Consolas, Menlo, monospace"
+                                     LetterSpacing="4"
+                                     MaxLength="32"
+                                     PlaceholderText="{Binding TwoFactorPlaceholder}"
+                                     Text="{Binding TwoFactorCode}"/>
+                        </StackPanel>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Button Classes="ghost"
+                                    Padding="0,4"
+                                    Foreground="#38BDF8"
+                                    Content="{Binding TwoFactorToggleText}"
+                                    Command="{Binding ToggleRecoveryCodeCommand}"/>
+                            <Button Grid.Column="1"
+                                    Classes="ghost"
+                                    Padding="6,4"
+                                    Foreground="#94A3B8"
+                                    Content="← Voltar"
+                                    Command="{Binding CancelTwoFactorCommand}"/>
+                        </Grid>
                     </StackPanel>
-
-                    <Grid ColumnDefinitions="*,Auto">
-                        <CheckBox Content="Lembrar meu e-mail"
-                                  IsChecked="{Binding RememberEmail}"
-                                  Foreground="#CBD5E1"/>
-                        <Button Grid.Column="1"
-                                Classes="ghost"
-                                Padding="6,4"
-                                Content="Esqueci minha senha"
-                                Foreground="#38BDF8"
-                                Command="{Binding ForgotPasswordCommand}"/>
-                    </Grid>
 
                     <Border IsVisible="{Binding HasError}"
                             Background="#2A1215"
@@ -143,9 +181,19 @@
                             HorizontalContentAlignment="Center"
                             Padding="16,12"
                             Content="Entrar na ON FIRE"
-                            IsDefault="True"
+                            IsVisible="{Binding IsPasswordStep}"
+                            IsDefault="{Binding IsPasswordStep}"
                             IsEnabled="{Binding IsStartupReady}"
                             Command="{Binding LoginCommand}"/>
+
+                    <Button Classes="primary"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Padding="16,12"
+                            Content="Confirmar e entrar"
+                            IsVisible="{Binding IsTwoFactorStep}"
+                            IsDefault="{Binding IsTwoFactorStep}"
+                            Command="{Binding SubmitTwoFactorCommand}"/>
 
                     <TextBlock Text="Cadastro e checkout web permanecem disponíveis em plataforma.crefeed.com.br"
                                TextAlignment="Center"
