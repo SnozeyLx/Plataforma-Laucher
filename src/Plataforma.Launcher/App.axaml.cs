@@ -50,7 +50,10 @@ public partial class App : Application
                     ? baseAddress.AbsoluteUri
                     : baseAddress.AbsoluteUri + "/");
             PlatformLinks.Configure(apiBaseAddress);
-            var httpClient = new HttpClient { BaseAddress = apiBaseAddress };
+            var tokenRefreshHandler = new TokenRefreshHandler();
+            var httpClient = new HttpClient(tokenRefreshHandler) { BaseAddress = apiBaseAddress };
+            var apiClient = new PlatformApiClient(httpClient);
+            apiClient.AttachTo(tokenRefreshHandler);
             var downloadHttpClient = new HttpClient
             {
                 Timeout = TimeSpan.FromHours(2)
@@ -58,7 +61,7 @@ public partial class App : Application
             var installationService = new GameInstallationService(downloadHttpClient);
             var chatRealtimeService = new FriendChatRealtimeService();
             var viewModel = new MainViewModel(
-                new PlatformApiClient(httpClient),
+                apiClient,
                 installationService,
                 LauncherProtocol.FindGameLaunchUri(desktop.Args),
                 new LauncherSettingsStore(),

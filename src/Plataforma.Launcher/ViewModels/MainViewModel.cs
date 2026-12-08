@@ -346,6 +346,8 @@ public partial class MainViewModel : ObservableObject
 
     public string LauncherServiceStatusText => $"Serviço de Jogos: ● Conectado · {LauncherVersionLabel}";
 
+    public string WindowTitle => $"ON FIRE Launcher {LauncherVersionLabel}";
+
     public string LauncherVersionLabel
     {
         get

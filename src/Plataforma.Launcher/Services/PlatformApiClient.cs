@@ -805,15 +805,25 @@ public sealed class PlatformApiClient(HttpClient httpClient)
             throw new InvalidOperationException("Faça login para continuar.");
         }
 
-        if (_tokens.AccessTokenExpiresAtUtc <= DateTime.UtcNow.AddSeconds(45)
-            && !string.IsNullOrWhiteSpace(_tokens.RefreshToken))
-        {
-            _ = TryRefreshTokensAsync(CancellationToken.None);
-        }
     }
 
-    public async Task<bool> TryRefreshTokensAsync(CancellationToken cancellationToken)
+    /// <summary>Whether the access token expires within the next 45 seconds (renew before using it).</summary>
+    public bool IsAccessTokenExpiring =>
+        _tokens is not null
+        && !string.IsNullOrWhiteSpace(_tokens.RefreshToken)
+        && _tokens.AccessTokenExpiresAtUtc <= DateTime.UtcNow.AddSeconds(45);
+
+    /// <summary>Lets <see cref="TokenRefreshHandler"/> renew the session for every API call made by this client.</summary>
+    public void AttachTo(TokenRefreshHandler handler)
     {
+        handler.IsExpiring = () => IsAccessTokenExpiring;
+        handler.RenewAsync = async (force, cancellationToken) =>
+            await TryRefreshTokensAsync(cancellationToken, force) ? _tokens?.AccessToken : null;
+    }
+
+    public async Task<bool> TryRefreshTokensAsync(CancellationToken cancellationToken, bool force = false)
+    {
+        var tokenBefore = _tokens?.AccessToken;
         var currentRefresh = _tokens?.RefreshToken;
         if (string.IsNullOrWhiteSpace(currentRefresh))
         {
@@ -823,7 +833,10 @@ public sealed class PlatformApiClient(HttpClient httpClient)
         await _refreshLock.WaitAsync(cancellationToken);
         try
         {
-            if (_tokens is null || _tokens.AccessTokenExpiresAtUtc > DateTime.UtcNow.AddSeconds(45))
+            // another caller may have renewed it while we waited on the lock
+            if (_tokens is null
+                || _tokens.AccessToken != tokenBefore
+                || (!force && _tokens.AccessTokenExpiresAtUtc > DateTime.UtcNow.AddSeconds(45)))
             {
                 return _tokens is not null;
             }
@@ -895,6 +908,13 @@ public sealed class PlatformApiClient(HttpClient httpClient)
         }
         catch (NotSupportedException)
         {
+        }
+
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized
+            && response.RequestMessage?.RequestUri?.AbsolutePath.Contains("/api/auth/", StringComparison.OrdinalIgnoreCase) == false
+            && (message is null || message.Equals("Unauthorized", StringComparison.OrdinalIgnoreCase)))
+        {
+            message = "Sua sessão expirou. Saia e entre novamente na sua conta.";
         }
 
         throw new PlatformApiException(response.StatusCode, message ?? fallbackMessage);

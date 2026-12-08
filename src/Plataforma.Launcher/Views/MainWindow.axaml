@@ -6,7 +6,7 @@
         x:Class="Plataforma.Launcher.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         x:CompileBindings="False"
-        Title="ON FIRE Launcher"
+        Title="{Binding WindowTitle}"
         Icon="avares://Plataforma.Launcher/Assets/on-fire-logo.ico"
         Width="1360"
         Height="860"
@@ -236,6 +236,13 @@
                             </Path>
                             <TextBlock Text="IRE" FontSize="18" FontWeight="Black" Foreground="#F8FAFC" VerticalAlignment="Bottom"/>
                         </StackPanel>
+                        <Border Background="#1F2937"
+                                CornerRadius="6"
+                                Padding="7,2"
+                                VerticalAlignment="Center"
+                                ToolTip.Tip="Versão do ON FIRE Launcher">
+                            <TextBlock Text="{Binding LauncherVersionLabel}" FontSize="11" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                        </Border>
                     </StackPanel>
 
                     <!-- Right Header Actions -->
