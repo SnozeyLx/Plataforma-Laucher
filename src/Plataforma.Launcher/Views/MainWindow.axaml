@@ -1693,7 +1693,9 @@
         </ItemsControl>
 
         <!-- Notifications Overlay Drawer -->
-        <Grid IsVisible="{Binding IsNotificationsDrawerOpen}" Background="#80050810">
+        <!-- Light-dismiss: clicking the dimmed area closes it (the update gate and the friends chat do not) -->
+        <Grid IsVisible="{Binding IsNotificationsDrawerOpen}">
+            <Border Background="#80050810" PointerPressed="OnNotificationsBackdropPressed"/>
             <Border Width="400"
                     HorizontalAlignment="Right"
                     Background="#111827"

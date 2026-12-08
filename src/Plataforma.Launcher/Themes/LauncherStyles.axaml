@@ -109,6 +109,40 @@
         <Setter Property="Foreground" Value="#7DD3FC"/>
     </Style>
 
+    <!-- Market / inventory card: reacts to hover without being a button (it holds buttons) -->
+    <Style Selector="Border.itemcard">
+        <Setter Property="Background" Value="#111827"/>
+        <Setter Property="BorderBrush" Value="#1F2937"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="12"/>
+    </Style>
+    <Style Selector="Border.itemcard:pointerover">
+        <Setter Property="BorderBrush" Value="#F97316"/>
+        <Setter Property="Background" Value="#141D2E"/>
+    </Style>
+
+    <!-- Game filter chips (market): orange when selected -->
+    <Style Selector="Button.gamechip">
+        <Setter Property="Background" Value="#111827"/>
+        <Setter Property="Foreground" Value="#CBD5E1"/>
+        <Setter Property="BorderBrush" Value="#1F2937"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="Padding" Value="14,8"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.gamechip:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="#162033"/>
+        <Setter Property="Foreground" Value="#F8FAFC"/>
+    </Style>
+    <Style Selector="Button.gamechip.active /template/ ContentPresenter">
+        <Setter Property="Background" Value="#2A1A10"/>
+        <Setter Property="BorderBrush" Value="#F97316"/>
+        <Setter Property="Foreground" Value="#FDBA74"/>
+    </Style>
+
     <!-- Card that reacts to hover (store tiles) -->
     <Style Selector="Button.tile">
         <Setter Property="Background" Value="#111827"/>

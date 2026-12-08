@@ -623,6 +623,24 @@ public partial class MainViewModel : ObservableObject
         IsNotificationsDrawerOpen = !IsNotificationsDrawerOpen;
     }
 
+    /// <summary>Esc closes panels opened just to look (notifications, checkout); never the update gate or chat.</summary>
+    public bool DismissLightOverlay()
+    {
+        if (IsNotificationsDrawerOpen)
+        {
+            IsNotificationsDrawerOpen = false;
+            return true;
+        }
+
+        if (IsCheckoutOpen && Checkout is { IsSubmitting: false })
+        {
+            CloseCheckout();
+            return true;
+        }
+
+        return false;
+    }
+
     [RelayCommand]
     private async Task LoginAsync()
     {

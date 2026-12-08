@@ -12,6 +12,23 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Activated += (_, _) => (DataContext as MainViewModel)?.OnWindowActivated();
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && DataContext is MainViewModel vm && vm.DismissLightOverlay())
+            {
+                e.Handled = true;
+            }
+        };
+    }
+
+    /// <summary>Panels the player opens just to look at close when clicking outside them.</summary>
+    private void OnNotificationsBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (DataContext is MainViewModel { IsNotificationsDrawerOpen: true } vm)
+        {
+            e.Handled = true;
+            vm.IsNotificationsDrawerOpen = false;
+        }
     }
 
     private void OnPlayerSearchKeyDown(object? sender, KeyEventArgs e)

@@ -6,189 +6,360 @@
              x:DataType="vm:MarketViewModel"
              x:CompileBindings="False">
     <!-- DataContext: MarketViewModel -->
-    <Grid RowDefinitions="Auto,Auto,*">
-        <!-- Header: title, balance, inventory value -->
-        <Border Grid.Row="0" Margin="24,20,24,0" CornerRadius="16" BorderBrush="#1F2937" BorderThickness="1" Padding="24,20">
-            <Border.Background>
-                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
-                    <GradientStop Color="#1A2338" Offset="0"/>
-                    <GradientStop Color="#111827" Offset="0.6"/>
-                    <GradientStop Color="#10261F" Offset="1"/>
-                </LinearGradientBrush>
-            </Border.Background>
-            <Grid ColumnDefinitions="*,Auto,Auto">
-                <StackPanel Spacing="4" VerticalAlignment="Center">
-                    <TextBlock Classes="overline" Text="MERCADO DE ITENS" Foreground="#34D399"/>
-                    <TextBlock Text="Fichas, personagens e visuais dos jogos ON FIRE" FontSize="20" FontWeight="Black" Foreground="#F8FAFC"/>
-                    <TextBlock Classes="muted" TextWrapping="Wrap" MaxWidth="520"
-                               Text="Compre com seu saldo, da loja ou de outros jogadores, pelo menor preço disponível. Para vender seus itens, use o mercado no site."/>
-                </StackPanel>
-                <Border Grid.Column="1" Classes="inset" Margin="16,0,0,0" Padding="18,12" VerticalAlignment="Center">
-                    <StackPanel Spacing="2">
-                        <TextBlock Text="SALDO" FontSize="10" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Right"/>
-                        <TextBlock Text="{Binding Wallet.BalanceText}" FontSize="20" FontWeight="Black" Foreground="#34D399" HorizontalAlignment="Right"/>
-                        <Button Classes="ghost" Padding="0" FontSize="11" Foreground="#7DD3FC" HorizontalAlignment="Right"
-                                Content="+ Adicionar saldo ↗"
-                                Command="{Binding $parent[Window].DataContext.OpenWalletDepositCommand}"/>
-                    </StackPanel>
-                </Border>
-                <Border Grid.Column="2" Classes="inset" Margin="10,0,0,0" Padding="18,12" VerticalAlignment="Center">
-                    <StackPanel Spacing="2">
-                        <TextBlock Text="INVENTÁRIO" FontSize="10" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Right"/>
-                        <TextBlock Text="{Binding InventoryTotalText}" FontSize="20" FontWeight="Black" Foreground="#F8FAFC" HorizontalAlignment="Right"/>
-                        <TextBlock Text="{Binding InventoryCountText}" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Right"/>
-                    </StackPanel>
-                </Border>
+    <UserControl.Resources>
+        <!-- Item art: picture when there is one, otherwise the kind's glyph on the rarity tint -->
+        <DataTemplate x:Key="ItemArt">
+            <Grid>
+                <Border Background="{Binding RarityTint}"/>
+                <TextBlock IsVisible="{Binding HasNoImage}" Text="{Binding Glyph}" FontSize="44"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <controls:RemoteImage IsVisible="{Binding HasImage}" Url="{Binding ImageUrl}" Stretch="Uniform" Margin="8"/>
             </Grid>
-        </Border>
+        </DataTemplate>
 
-        <!-- Tabs and search -->
-        <Grid Grid.Row="1" Margin="24,16,24,0" ColumnDefinitions="Auto,*,Auto">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Classes="pill" Classes.active="{Binding IsItemsTab}" Content="Itens à venda"
-                        Command="{Binding SetTabCommand}" CommandParameter="items"/>
-                <Button Classes="pill" Classes.active="{Binding IsInventoryTab}" Content="Meu inventário"
-                        Command="{Binding SetTabCommand}" CommandParameter="inventory"/>
-                <Button Classes="ghost" FontSize="12" Content="↻ Atualizar" Command="{Binding RefreshCommand}"/>
-            </StackPanel>
-            <TextBox Grid.Column="2" Classes="input" Width="260" IsVisible="{Binding IsItemsTab}"
-                     PlaceholderText="Buscar item, jogo ou tipo..." Text="{Binding SearchText}"/>
-            <Button Grid.Column="2" Classes="secondary" IsVisible="{Binding IsInventoryTab}"
-                    Content="Vender itens no site ↗"
-                    Command="{Binding $parent[Window].DataContext.OpenWalletWebTabCommand}" CommandParameter="inventario"/>
-        </Grid>
+        <!-- Buy button, or the inline confirmation once armed -->
+        <DataTemplate x:Key="BuyArea">
+            <Panel>
+                <Button Classes="primary" Padding="12,9"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        IsVisible="{Binding ShowBuyButton}"
+                        IsEnabled="{Binding CanBuy}"
+                        Content="{Binding BuyLabel}"
+                        Command="{Binding $parent[UserControl].DataContext.AskBuyCommand}"
+                        CommandParameter="{Binding}"/>
+                <StackPanel IsVisible="{Binding IsConfirming}" Spacing="8">
+                    <TextBlock Text="{Binding ConfirmText}" FontSize="12" Foreground="#E2E8F0" TextWrapping="Wrap"/>
+                    <Grid ColumnDefinitions="*,8,*">
+                        <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                IsEnabled="{Binding !IsBuying}" Content="Cancelar"
+                                Command="{Binding $parent[UserControl].DataContext.CancelBuyCommand}" CommandParameter="{Binding}"/>
+                        <Button Grid.Column="2" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                IsEnabled="{Binding !IsBuying}" Content="{Binding ConfirmButtonText}"
+                                Command="{Binding $parent[UserControl].DataContext.ConfirmBuyCommand}" CommandParameter="{Binding}"/>
+                    </Grid>
+                </StackPanel>
+            </Panel>
+        </DataTemplate>
 
-        <ScrollViewer Grid.Row="2" Padding="24,14,24,24">
-            <StackPanel Spacing="12">
-                <Border IsVisible="{Binding HasError}" Background="#2A1215" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="8" Padding="12">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" FontSize="12" Foreground="#FCA5A5" VerticalAlignment="Center"/>
-                        <Button Grid.Column="1" Classes="sky" Margin="12,0,0,0" Content="Adicionar saldo ↗" IsVisible="{Binding IsBalanceError}"
-                                Command="{Binding $parent[Window].DataContext.OpenWalletDepositCommand}"/>
+        <!-- Storefront card: fills its grid cell -->
+        <DataTemplate x:Key="ItemCard">
+            <Border Classes="itemcard" Margin="0,0,14,14">
+                <Grid RowDefinitions="Auto,*">
+                    <Border Height="150" CornerRadius="12,12,0,0" ClipToBounds="True">
+                        <Grid>
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ItemArt}"/>
+                            <Border Height="3" VerticalAlignment="Top" Background="{Binding RarityColor}"/>
+                            <Border Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#D90A0E17" CornerRadius="6" Padding="7,2">
+                                <TextBlock Text="{Binding Rarity}" FontSize="10" FontWeight="Black" Foreground="{Binding RarityColor}"/>
+                            </Border>
+                            <Border Margin="10" HorizontalAlignment="Right" VerticalAlignment="Top" Background="#D90A0E17" CornerRadius="6" Padding="7,2"
+                                    IsVisible="{Binding IsOwned}">
+                                <TextBlock Text="{Binding OwnedText}" FontSize="10" FontWeight="Bold" Foreground="#34D399"/>
+                            </Border>
+                            <Border Margin="10" HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="#D9431407" CornerRadius="6" Padding="7,2"
+                                    IsVisible="{Binding IsScarce}">
+                                <TextBlock Text="{Binding StoreText}" FontSize="10" FontWeight="Bold" Foreground="#FDBA74"/>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <Grid Grid.Row="1" Margin="14,12,14,14" RowDefinitions="Auto,Auto,Auto,*,Auto">
+                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Row="1" FontSize="11" Foreground="#94A3B8" Margin="0,2,0,0" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding GameTitle}" Foreground="#FBBF24"/>
+                            <Run Text=" · "/>
+                            <Run Text="{Binding KindLabel}"/>
+                        </TextBlock>
+                        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+                            <StackPanel>
+                                <TextBlock Text="{Binding PriceText}" FontSize="19" FontWeight="Black" Foreground="#F8FAFC"/>
+                                <TextBlock Text="{Binding PriceCaption}" FontSize="10" Foreground="#64748B"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding ChangeText}" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{Binding ChangeColor}" Margin="0,5,0,0"/>
+                        </Grid>
+                        <TextBlock Grid.Row="3" Text="{Binding MarketText}" FontSize="11" Foreground="#64748B" Margin="0,8,0,10"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Top"/>
+                        <ContentControl Grid.Row="4" Content="{Binding}" ContentTemplate="{StaticResource BuyArea}"/>
+                    </Grid>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Compact row for the list layout -->
+        <DataTemplate x:Key="ItemRow">
+            <Border Classes="itemcard" Margin="0,0,0,6" Padding="10">
+                <Grid ColumnDefinitions="52,2*,*,*,*,200">
+                    <Border Width="52" Height="52" CornerRadius="8" ClipToBounds="True">
+                        <Viewbox>
+                            <ContentControl Width="104" Height="104" Content="{Binding}" ContentTemplate="{StaticResource ItemArt}"/>
+                        </Viewbox>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="{Binding Name}" FontWeight="Bold" Foreground="#F8FAFC" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock FontSize="11" Foreground="#94A3B8" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding GameTitle}" Foreground="#FBBF24"/>
+                            <Run Text=" · "/>
+                            <Run Text="{Binding KindLabel}"/>
+                        </TextBlock>
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding Rarity}" FontWeight="Bold" Foreground="{Binding RarityColor}" VerticalAlignment="Center"/>
+                    <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding PriceText}" FontWeight="Black" Foreground="#F8FAFC"/>
+                        <TextBlock Text="{Binding ChangeText}" FontSize="11" Foreground="{Binding ChangeColor}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="4" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding StoreText}" FontSize="11" Foreground="#94A3B8" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding MarketText}" FontSize="11" Foreground="#64748B" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <ContentControl Grid.Column="5" VerticalAlignment="Center" Content="{Binding}" ContentTemplate="{StaticResource BuyArea}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- Inventory card -->
+        <DataTemplate x:Key="InventoryCard">
+            <Border Classes="itemcard" Margin="0,0,14,14">
+                <Grid RowDefinitions="Auto,Auto">
+                    <Border Height="120" CornerRadius="12,12,0,0" ClipToBounds="True">
+                        <Grid>
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ItemArt}"/>
+                            <Border Height="3" VerticalAlignment="Top" Background="{Binding RarityColor}"/>
+                            <Border Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#D90A0E17" CornerRadius="6" Padding="7,2">
+                                <TextBlock Text="{Binding Rarity}" FontSize="10" FontWeight="Black" Foreground="{Binding RarityColor}"/>
+                            </Border>
+                            <Border Margin="10" HorizontalAlignment="Right" VerticalAlignment="Top" Background="#F97316" CornerRadius="6" Padding="7,1"
+                                    IsVisible="{Binding HasQuantity}">
+                                <TextBlock Text="{Binding QuantityText}" FontSize="11" FontWeight="Black" Foreground="#0A0E17"/>
+                            </Border>
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Row="1" Margin="12,10,12,12" Spacing="2">
+                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Bold" Foreground="#F8FAFC" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock FontSize="11" Foreground="#94A3B8" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding GameTitle}" Foreground="#FBBF24"/>
+                            <Run Text=" · "/>
+                            <Run Text="{Binding KindLabel}"/>
+                        </TextBlock>
+                        <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+                            <StackPanel>
+                                <TextBlock Text="{Binding TotalValueText}" FontSize="16" FontWeight="Black" Foreground="#F8FAFC"/>
+                                <TextBlock Text="{Binding UnitValueText}" FontSize="10" Foreground="#64748B"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding ChangeText}" FontSize="11" Foreground="{Binding ChangeColor}" Margin="0,4,0,0"/>
+                        </Grid>
+                        <TextBlock IsVisible="{Binding HasStatus}" Text="{Binding StatusText}" FontSize="11" Foreground="#FBBF24" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <ItemsPanelTemplate x:Key="ResponsiveGrid">
+            <UniformGrid Columns="{Binding $parent[UserControl].DataContext.Columns}"/>
+        </ItemsPanelTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer Padding="24,20">
+        <StackPanel Spacing="18">
+            <!-- Header: title, balance, inventory value -->
+            <Border CornerRadius="16" BorderBrush="#1F2937" BorderThickness="1" Padding="24,18">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                        <GradientStop Color="#1A2338" Offset="0"/>
+                        <GradientStop Color="#111827" Offset="0.6"/>
+                        <GradientStop Color="#10261F" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <StackPanel Spacing="4" VerticalAlignment="Center">
+                        <TextBlock Classes="overline" Text="MERCADO ON FIRE" Foreground="#34D399"/>
+                        <TextBlock Text="Itens dos seus jogos, num lugar só" FontSize="22" FontWeight="Black" Foreground="#F8FAFC"/>
+                        <TextBlock Classes="muted" TextWrapping="Wrap" MaxWidth="560"
+                                   Text="Compre com saldo, da loja ou de outros jogadores: o launcher sempre escolhe o menor preço."/>
+                    </StackPanel>
+                    <Border Grid.Column="1" Classes="inset" Margin="16,0,0,0" Padding="18,12" VerticalAlignment="Center">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="SALDO" FontSize="10" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Right"/>
+                            <TextBlock Text="{Binding Wallet.BalanceText}" FontSize="20" FontWeight="Black" Foreground="#34D399" HorizontalAlignment="Right"/>
+                            <Button Classes="ghost" Padding="0" FontSize="11" Foreground="#7DD3FC" HorizontalAlignment="Right"
+                                    Content="+ Adicionar saldo ↗"
+                                    Command="{Binding $parent[Window].DataContext.OpenWalletDepositCommand}"/>
+                        </StackPanel>
+                    </Border>
+                    <Button Grid.Column="2" Classes="ghost" Margin="10,0,0,0" Padding="0" VerticalAlignment="Center"
+                            ToolTip.Tip="Ver meu inventário"
+                            Command="{Binding SetTabCommand}" CommandParameter="inventory">
+                        <Border Classes="inset" Padding="18,12">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="SEU INVENTÁRIO" FontSize="10" FontWeight="Bold" Foreground="#64748B" HorizontalAlignment="Right"/>
+                                <TextBlock Text="{Binding InventoryTotalText}" FontSize="20" FontWeight="Black" Foreground="#F8FAFC" HorizontalAlignment="Right"/>
+                                <TextBlock Text="{Binding InventoryCountText}" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Right"/>
+                            </StackPanel>
+                        </Border>
+                    </Button>
+                </Grid>
+            </Border>
+
+            <!-- Tabs, layout and search -->
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button Classes="pill" Classes.active="{Binding IsItemsTab}" Padding="14,7" Content="🛒  Loja e mercado"
+                            Command="{Binding SetTabCommand}" CommandParameter="items"/>
+                    <Button Classes="pill" Classes.active="{Binding IsInventoryTab}" Padding="14,7" Content="🎒  Meu inventário"
+                            Command="{Binding SetTabCommand}" CommandParameter="inventory"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                    <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding IsItemsTab}" VerticalAlignment="Center">
+                        <Button Classes="pill" Classes.active="{Binding IsShowcase}" Content="▦ Vitrine" ToolTip.Tip="Destaques e prateleiras por tipo"
+                                Command="{Binding SetLayoutCommand}" CommandParameter="showcase"/>
+                        <Button Classes="pill" Classes.active="{Binding IsList}" Content="☰ Lista" ToolTip.Tip="Lista compacta para comparar preços"
+                                Command="{Binding SetLayoutCommand}" CommandParameter="list"/>
+                    </StackPanel>
+                    <TextBox Classes="input" Width="240" IsVisible="{Binding IsItemsTab}"
+                             PlaceholderText="🔍 Buscar item, tipo ou raridade" Text="{Binding SearchText}"/>
+                    <Button Classes="secondary" IsVisible="{Binding IsInventoryTab}" Content="Vender no site ↗"
+                            Command="{Binding $parent[Window].DataContext.OpenWalletWebTabCommand}" CommandParameter="inventario"/>
+                    <Button Classes="secondary" Content="↻" ToolTip.Tip="Atualizar preços" Command="{Binding RefreshCommand}"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- Game filter -->
+            <Grid ColumnDefinitions="*,Auto">
+                <ItemsControl ItemsSource="{Binding Games}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Classes="gamechip" Classes.active="{Binding IsActive}" Margin="0,0,8,0"
+                                    Content="{Binding Label}"
+                                    Command="{Binding $parent[UserControl].DataContext.SelectGameCommand}" CommandParameter="{Binding}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding IsList}">
+                    <TextBlock Text="Ordenar:" FontSize="12" Foreground="#64748B" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <Button Classes="pill" Classes.active="{Binding IsSortRelevance}" Content="Relevância" Command="{Binding SetSortCommand}" CommandParameter="relevance"/>
+                    <Button Classes="pill" Classes.active="{Binding IsSortPriceAsc}" Content="Menor preço" Command="{Binding SetSortCommand}" CommandParameter="price-asc"/>
+                    <Button Classes="pill" Classes.active="{Binding IsSortPriceDesc}" Content="Maior preço" Command="{Binding SetSortCommand}" CommandParameter="price-desc"/>
+                    <Button Classes="pill" Classes.active="{Binding IsSortTrending}" Content="Em alta" Command="{Binding SetSortCommand}" CommandParameter="trending"/>
+                </StackPanel>
+                <TextBlock Grid.Column="1" IsVisible="{Binding IsInventoryTab}" Text="{Binding FilteredInventoryText}"
+                           FontSize="12" Foreground="#94A3B8" VerticalAlignment="Center"/>
+            </Grid>
+
+            <Border IsVisible="{Binding HasError}" Background="#2A1215" BorderBrush="#EF4444" BorderThickness="1" CornerRadius="8" Padding="12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" FontSize="12" Foreground="#FCA5A5" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Classes="sky" Margin="12,0,0,0" Content="Adicionar saldo ↗" IsVisible="{Binding IsBalanceError}"
+                            Command="{Binding $parent[Window].DataContext.OpenWalletDepositCommand}"/>
+                </Grid>
+            </Border>
+
+            <TextBlock IsVisible="{Binding IsLoading}" Classes="muted" Text="Carregando o mercado..."/>
+            <TextBlock IsVisible="{Binding HasNoItems}" Classes="muted" Text="Nenhum item encontrado com esses filtros."/>
+
+            <!-- ===== Storefront ===== -->
+            <StackPanel IsVisible="{Binding IsShowcase}" Spacing="22">
+                <!-- Featured item (championship tickets and season passes take this spot first) -->
+                <Border IsVisible="{Binding ShowFeatured}" CornerRadius="16" ClipToBounds="True"
+                        BorderBrush="{Binding Featured.RarityColor}" BorderThickness="1">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                            <GradientStop Color="#1E1B3A" Offset="0"/>
+                            <GradientStop Color="#111827" Offset="0.55"/>
+                            <GradientStop Color="#2A1A10" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Grid DataContext="{Binding Featured}" ColumnDefinitions="300,*,260">
+                        <Border Height="200">
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ItemArt}"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="26,22" Spacing="6" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Border Background="#F97316" CornerRadius="6" Padding="8,2">
+                                    <TextBlock Text="{Binding FeaturedTag}" FontSize="10" FontWeight="Black" Foreground="#0A0E17"/>
+                                </Border>
+                                <Border Background="#D90A0E17" CornerRadius="6" Padding="8,2">
+                                    <TextBlock Text="{Binding Rarity}" FontSize="10" FontWeight="Black" Foreground="{Binding RarityColor}"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Name}" FontSize="28" FontWeight="Black" Foreground="#F8FAFC" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock FontSize="12" Foreground="#94A3B8">
+                                <Run Text="{Binding GameTitle}" Foreground="#FBBF24"/>
+                                <Run Text=" · "/>
+                                <Run Text="{Binding KindLabel}"/>
+                            </TextBlock>
+                            <TextBlock Text="{Binding FeaturedPitch}" FontSize="13" Foreground="#CBD5E1" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="0,22,24,22" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PriceText}" FontSize="30" FontWeight="Black" Foreground="#F8FAFC" HorizontalAlignment="Right"/>
+                            <TextBlock Text="{Binding StoreText}" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Right"/>
+                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource BuyArea}"/>
+                        </StackPanel>
                     </Grid>
                 </Border>
 
-                <TextBlock IsVisible="{Binding IsLoading}" Classes="muted" Text="Carregando o mercado..."/>
-
-                <!-- Catalog -->
-                <StackPanel IsVisible="{Binding IsItemsTab}" Spacing="12">
-                    <TextBlock IsVisible="{Binding HasNoItems}" Classes="muted" Text="Nenhum item encontrado."/>
-                    <ItemsControl ItemsSource="{Binding Items}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Width="268" Margin="0,0,14,14" Background="#111827" BorderBrush="#1F2937" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
-                                    <StackPanel>
-                                        <Border Height="128" Background="#0B111C">
-                                            <Grid>
-                                                <TextBlock Text="{Binding Initial}" FontSize="48" FontWeight="Black" Foreground="{Binding RarityColor}" Opacity="0.3"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                <controls:RemoteImage Url="{Binding ImageUrl}" Stretch="Uniform" Margin="10"/>
-                                                <Border Margin="10" HorizontalAlignment="Left" VerticalAlignment="Top" Background="#E60A0E17" CornerRadius="6" Padding="7,2">
-                                                    <TextBlock Text="{Binding Rarity}" FontSize="10" FontWeight="Black" Foreground="{Binding RarityColor}"/>
-                                                </Border>
-                                                <Border Margin="10" HorizontalAlignment="Right" VerticalAlignment="Top" Background="#E60A0E17" CornerRadius="6" Padding="7,2"
-                                                        IsVisible="{Binding IsOwned}">
-                                                    <TextBlock Text="{Binding OwnedText}" FontSize="10" FontWeight="Bold" Foreground="#34D399"/>
-                                                </Border>
-                                            </Grid>
-                                        </Border>
-                                        <StackPanel Margin="14,12,14,14" Spacing="4">
-                                            <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock FontSize="11" Foreground="#94A3B8">
-                                                <Run Text="{Binding GameTitle}" Foreground="#FBBF24"/>
-                                                <Run Text=" · "/>
-                                                <Run Text="{Binding KindLabel}"/>
-                                            </TextBlock>
-                                            <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
-                                                <StackPanel Spacing="0">
-                                                    <TextBlock Text="{Binding PriceText}" FontSize="18" FontWeight="Black" Foreground="#F8FAFC"/>
-                                                    <TextBlock Text="{Binding PriceCaption}" FontSize="10" Foreground="#64748B"/>
-                                                </StackPanel>
-                                                <TextBlock Grid.Column="1" Text="{Binding ChangeText}" FontSize="11" FontWeight="SemiBold"
-                                                           Foreground="{Binding ChangeColor}" VerticalAlignment="Top" Margin="0,4,0,0"/>
-                                            </Grid>
-                                            <Border Height="1" Background="#1F2937" Margin="0,6"/>
-                                            <TextBlock Text="{Binding StoreText}" FontSize="11" Foreground="#94A3B8" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding MarketText}" FontSize="11" Foreground="#94A3B8" TextTrimming="CharacterEllipsis"/>
-
-                                            <Button Classes="primary" Margin="0,8,0,0" Padding="12,9"
-                                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                                    IsVisible="{Binding ShowBuyButton}"
-                                                    IsEnabled="{Binding CanBuy}"
-                                                    Content="{Binding BuyLabel}"
-                                                    Command="{Binding $parent[UserControl].DataContext.AskBuyCommand}"
-                                                    CommandParameter="{Binding}"/>
-                                            <StackPanel IsVisible="{Binding IsConfirming}" Spacing="8" Margin="0,8,0,0">
-                                                <TextBlock Text="{Binding ConfirmText}" FontSize="12" Foreground="#E2E8F0" TextWrapping="Wrap"/>
-                                                <Grid ColumnDefinitions="*,8,*">
-                                                    <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                                            IsEnabled="{Binding !IsBuying}"
-                                                            Content="Cancelar"
-                                                            Command="{Binding $parent[UserControl].DataContext.CancelBuyCommand}"
-                                                            CommandParameter="{Binding}"/>
-                                                    <Button Grid.Column="2" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                                            IsEnabled="{Binding !IsBuying}"
-                                                            Content="{Binding ConfirmButtonText}"
-                                                            Command="{Binding $parent[UserControl].DataContext.ConfirmBuyCommand}"
-                                                            CommandParameter="{Binding}"/>
-                                                </Grid>
-                                            </StackPanel>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                <!-- Trending -->
+                <StackPanel IsVisible="{Binding ShowTrending}" Spacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Text="🔥 Em alta" FontSize="18" FontWeight="Black" Foreground="#F8FAFC"/>
+                        <TextBlock Text="maior valorização nos últimos 7 dias" FontSize="12" Foreground="#64748B" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Trending}" Margin="0,0,-14,0"
+                                  ItemsPanel="{StaticResource ResponsiveGrid}" ItemTemplate="{StaticResource ItemCard}"/>
                 </StackPanel>
 
-                <!-- Inventory -->
-                <StackPanel IsVisible="{Binding IsInventoryTab}" Spacing="8">
-                    <TextBlock IsVisible="{Binding HasNoInventory}" Classes="muted"
-                               Text="Seu inventário está vazio. Compre itens na aba Itens à venda."/>
-                    <ItemsControl ItemsSource="{Binding InventoryGroups}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Background="#111827" BorderBrush="#1F2937" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,8">
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <Border Width="56" Height="56" CornerRadius="10" Background="#0B111C" ClipToBounds="True">
-                                            <Grid>
-                                                <TextBlock Text="{Binding Initial}" FontSize="22" FontWeight="Black" Foreground="{Binding RarityColor}" Opacity="0.4"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                <controls:RemoteImage Url="{Binding ImageUrl}" Stretch="Uniform" Margin="4"/>
-                                            </Grid>
-                                        </Border>
-                                        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center" Spacing="2">
-                                            <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Bold" Foreground="#F8FAFC" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock FontSize="11" Foreground="#94A3B8">
-                                                <Run Text="{Binding Rarity}" Foreground="{Binding RarityColor}" FontWeight="Bold"/>
-                                                <Run Text=" · "/>
-                                                <Run Text="{Binding GameTitle}"/>
-                                                <Run Text=" · "/>
-                                                <Run Text="{Binding KindLabel}"/>
-                                            </TextBlock>
-                                            <TextBlock IsVisible="{Binding HasStatus}" Text="{Binding StatusText}" FontSize="11" Foreground="#FBBF24"/>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="1">
-                                            <TextBlock Text="{Binding TotalValueText}" FontSize="16" FontWeight="Black" Foreground="#F8FAFC" HorizontalAlignment="Right"/>
-                                            <TextBlock FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Right">
-                                                <Run Text="{Binding QuantityText}"/>
-                                                <Run Text=" · "/>
-                                                <Run Text="{Binding UnitValueText}"/>
-                                            </TextBlock>
-                                            <TextBlock Text="{Binding ChangeText}" FontSize="11" Foreground="{Binding ChangeColor}" HorizontalAlignment="Right"/>
-                                        </StackPanel>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
+                <!-- One shelf per kind -->
+                <ItemsControl ItemsSource="{Binding Shelves}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Spacing="10" Margin="0,0,0,12">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="Black" Foreground="#F8FAFC"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Hint}" FontSize="12" Foreground="#64748B"
+                                               VerticalAlignment="Bottom" Margin="10,0,0,2" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding CountText}" FontSize="12" Foreground="#64748B" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,-14,0"
+                                              ItemsPanel="{StaticResource ResponsiveGrid}" ItemTemplate="{StaticResource ItemCard}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
-        </ScrollViewer>
-    </Grid>
+
+            <!-- ===== Compact list ===== -->
+            <ItemsControl IsVisible="{Binding IsList}" ItemsSource="{Binding ListItems}" ItemTemplate="{StaticResource ItemRow}"/>
+
+            <!-- ===== Inventory ===== -->
+            <StackPanel IsVisible="{Binding IsInventoryTab}" Spacing="12">
+                <Border IsVisible="{Binding HasNoInventory}" Classes="card" Padding="28">
+                    <StackPanel Spacing="10" HorizontalAlignment="Center">
+                        <TextBlock Text="🎒" FontSize="40" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Nada por aqui ainda" FontSize="16" FontWeight="Black" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                        <TextBlock Classes="muted" Text="Os itens que você comprar ou ganhar nos jogos aparecem aqui." HorizontalAlignment="Center"/>
+                        <Button Classes="primary" HorizontalAlignment="Center" Content="Ver a loja e o mercado"
+                                Command="{Binding SetTabCommand}" CommandParameter="items"/>
+                    </StackPanel>
+                </Border>
+                <ItemsControl ItemsSource="{Binding InventoryShelves}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Spacing="10" Margin="0,0,0,12">
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="Black" Foreground="#F8FAFC"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding CountText}" FontSize="12" Foreground="#64748B"
+                                               VerticalAlignment="Bottom" Margin="10,0,0,2"/>
+                                </Grid>
+                                <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,-14,0"
+                                              ItemsPanel="{StaticResource ResponsiveGrid}" ItemTemplate="{StaticResource InventoryCard}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>
