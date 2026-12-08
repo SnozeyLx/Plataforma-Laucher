@@ -1429,6 +1429,7 @@ public partial class MainViewModel : ObservableObject
                 progress,
                 cancellationToken);
 
+            game.IsUpdateAvailable = false;
             ApplyInstalledExecutables(game, executables);
             queueItem.IsActive = false;
             queueItem.IsCompleted = true;
@@ -1445,7 +1446,7 @@ public partial class MainViewModel : ObservableObject
             queueItem.IsCancelled = true;
             queueItem.StatusLabel = "Download cancelado";
             queueItem.EtaLabel = string.Empty;
-            game.Status = game.IsInstalled ? "Pronto para jogar" : "Na biblioteca";
+            game.Status = !game.IsInstalled ? "Na biblioteca" : game.IsUpdateAvailable ? "Atualização disponível" : "Pronto para jogar";
             StatusMessage = $"Download de {game.Title} cancelado.";
         }
         catch (Exception exception)
@@ -1454,7 +1455,7 @@ public partial class MainViewModel : ObservableObject
             queueItem.StatusLabel = "Falha no download";
             queueItem.EtaLabel = string.Empty;
             ErrorMessage = MapFriendlyError(exception, $"Não foi possível baixar {game.Title}.");
-            game.Status = game.IsInstalled ? "Pronto para jogar" : "Na biblioteca";
+            game.Status = !game.IsInstalled ? "Na biblioteca" : game.IsUpdateAvailable ? "Atualização disponível" : "Pronto para jogar";
         }
         finally
         {
@@ -1520,7 +1521,7 @@ public partial class MainViewModel : ObservableObject
 
         if (game.IsInstalled)
         {
-            PlayInstalledBuild(game);
+            await PlayInstalledBuildAsync(game);
             return;
         }
 
@@ -1537,15 +1538,33 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void PlayInstalledBuild(LibraryGameViewModel? targetGame)
+    private async Task PlayInstalledBuildAsync(LibraryGameViewModel? targetGame)
     {
         var game = targetGame ?? SelectedGame;
-        if (game is null)
+        if (game is null || game.IsDownloading)
         {
             return;
         }
 
         ErrorMessage = string.Empty;
+
+        // An outdated copy never launches: update first, then play only if the update went through.
+        if (game.IsWindowsBuildAvailable)
+        {
+            await RefreshUpdateStateAsync(game, CancellationToken.None);
+            if (game.IsUpdateAvailable)
+            {
+                StatusMessage = $"Atualizando {game.Title} antes de jogar...";
+                await DownloadWindowsBuildAsync(game);
+                if (game.IsUpdateAvailable)
+                {
+                    ErrorMessage = string.IsNullOrWhiteSpace(ErrorMessage)
+                        ? $"{game.Title} precisa ser atualizado antes de jogar."
+                        : ErrorMessage;
+                    return;
+                }
+            }
+        }
 
         var executablePath = game.SelectedExecutablePath;
         if (string.IsNullOrWhiteSpace(executablePath) || !File.Exists(executablePath))
@@ -2573,6 +2592,62 @@ public partial class MainViewModel : ObservableObject
         ApplyLibraryFilters();
         RebuildQuickLaunch();
         RebuildContinuePlaying();
+        _ = CheckInstalledGameUpdatesAsync();
+    }
+
+    /// <summary>Flags every installed game whose published build changed and tells the player to update it.</summary>
+    private async Task CheckInstalledGameUpdatesAsync()
+    {
+        var outdated = new List<string>();
+        foreach (var game in Games.Where(item => item.IsInstalled && item.IsWindowsBuildAvailable).ToList())
+        {
+            if (await RefreshUpdateStateAsync(game, CancellationToken.None) == true)
+            {
+                outdated.Add(game.Title);
+            }
+        }
+
+        if (outdated.Count > 0)
+        {
+            ApplyLibraryFilters();
+            StatusMessage = outdated.Count == 1
+                ? $"Atualização disponível para {outdated[0]}. Atualize para jogar."
+                : $"Atualizações disponíveis: {string.Join(", ", outdated)}. Atualize para jogar.";
+        }
+    }
+
+    /// <summary>
+    /// Compares the installed copy with the published build. Returns null when the check could not run (offline,
+    /// server without the endpoint), keeping the last known state.
+    /// </summary>
+    private async Task<bool?> RefreshUpdateStateAsync(LibraryGameViewModel game, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var check = await _apiClient.GetBuildCheckAsync(game.Slug, "windows", cancellationToken);
+            if (check is null || !Uri.TryCreate(check.Url, UriKind.Absolute, out var archiveUri))
+            {
+                return null;
+            }
+
+            var published = await _installationService.ProbeRemoteBuildAsync(archiveUri, cancellationToken);
+            if (published is null)
+            {
+                return null;
+            }
+
+            game.IsUpdateAvailable = _installationService.IsOutdated(game.Slug, InstallRootPath, published);
+            if (game.IsUpdateAvailable && !game.IsDownloading)
+            {
+                game.Status = "Atualização disponível";
+            }
+
+            return game.IsUpdateAvailable;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or IOException or TaskCanceledException)
+        {
+            return null;
+        }
     }
 
     private void RebuildContinuePlaying()
@@ -2900,7 +2975,7 @@ public partial class MainViewModel : ObservableObject
         {
             game.SelectedExecutablePath = executables[0];
             game.IsExecutableSelectionRequired = false;
-            game.Status = "Pronto para jogar";
+            game.Status = game.IsUpdateAvailable ? "Atualização disponível" : "Pronto para jogar";
         }
         else if (executables.Count > 1)
         {

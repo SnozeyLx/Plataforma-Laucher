@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Net.Http.Headers;
+using System.Text.Json;
 
 namespace Plataforma.Launcher.Services;
 
@@ -12,6 +14,24 @@ public sealed record GameDownloadProgress(
     long? TotalBytes,
     TimeSpan? EstimatedRemaining,
     string PhaseText);
+
+/// <summary>
+/// Identifies a published build by what the CDN reports for its archive: size and upload date. A new upload
+/// changes at least one of them, so comparing stamps tells whether an installed copy is outdated.
+/// </summary>
+public sealed record GameBuildStamp(long? Length, DateTimeOffset? LastModified)
+{
+    public bool IsKnown => Length is not null || LastModified is not null;
+
+    public static GameBuildStamp From(HttpResponseMessage response) => new(
+        response.Content.Headers.ContentRange?.Length ?? response.Content.Headers.ContentLength,
+        response.Content.Headers.LastModified);
+
+    /// <summary>True when both stamps describe a different upload (any known field differs).</summary>
+    public bool DiffersFrom(GameBuildStamp other) =>
+        (Length is { } length && other.Length is { } otherLength && length != otherLength)
+        || (LastModified is { } date && other.LastModified is { } otherDate && date != otherDate);
+}
 
 /// <summary>
 /// Downloads and safely installs Windows game archives for the current user.
@@ -51,6 +71,7 @@ public sealed class GameInstallationService(HttpClient httpClient)
             progress?.Report(new GameDownloadProgress(0, 0, null, null, "Preparando download..."));
 
             var archivePath = Path.Combine(workingDirectory, "build.zip");
+            GameBuildStamp stamp;
             using (var response = await _httpClient.GetAsync(
                        archiveUri,
                        HttpCompletionOption.ResponseHeadersRead,
@@ -65,6 +86,7 @@ public sealed class GameInstallationService(HttpClient httpClient)
                 }
 
                 response.EnsureSuccessStatusCode();
+                stamp = GameBuildStamp.From(response);
 
                 var totalBytes = response.Content.Headers.ContentLength;
                 await using var archiveStream = new FileStream(
@@ -166,6 +188,8 @@ public sealed class GameInstallationService(HttpClient httpClient)
                 Directory.Delete(backupDirectory, recursive: true);
             }
 
+            WriteStamp(gameRoot, stamp);
+
             progress?.Report(new GameDownloadProgress(100, 0, null, TimeSpan.Zero, "Pronto para jogar"));
 
             return executablePaths
@@ -188,9 +212,81 @@ public sealed class GameInstallationService(HttpClient httpClient)
     }
 
     /// <summary>
+    /// Reads the stamp of the build behind a short-lived archive URL without downloading it (HEAD, or a one-byte
+    /// range when the CDN refuses HEAD). Null when the CDN does not answer.
+    /// </summary>
+    public async Task<GameBuildStamp?> ProbeRemoteBuildAsync(Uri archiveUri, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(archiveUri);
+        if (archiveUri.Scheme != Uri.UriSchemeHttps)
+        {
+            return null;
+        }
+
+        using (var head = new HttpRequestMessage(HttpMethod.Head, archiveUri))
+        using (var response = await _httpClient.SendAsync(head, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
+        {
+            if (response.IsSuccessStatusCode)
+            {
+                var stamp = GameBuildStamp.From(response);
+                if (stamp.IsKnown)
+                {
+                    return stamp;
+                }
+            }
+        }
+
+        using var ranged = new HttpRequestMessage(HttpMethod.Get, archiveUri);
+        ranged.Headers.Range = new RangeHeaderValue(0, 0);
+        using var rangedResponse = await _httpClient.SendAsync(ranged, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (!rangedResponse.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        var rangedStamp = GameBuildStamp.From(rangedResponse);
+        return rangedStamp.IsKnown ? rangedStamp : null;
+    }
+
+    /// <summary>
+    /// Whether the installed copy of a game is older than the published build. Installs made before the launcher
+    /// kept stamps fall back to the install date; once found current, they adopt the published stamp.
+    /// </summary>
+    public bool IsOutdated(string gameSlug, string? installRootDirectory, GameBuildStamp published)
+    {
+        var installDirectory = FindInstallDirectory(gameSlug, installRootDirectory);
+        if (installDirectory is null || !published.IsKnown)
+        {
+            return false;
+        }
+
+        var gameRoot = Path.GetDirectoryName(installDirectory)!;
+        if (ReadStamp(gameRoot) is { IsKnown: true } installed)
+        {
+            return published.DiffersFrom(installed);
+        }
+
+        var installedAtUtc = Directory.GetCreationTimeUtc(installDirectory);
+        var outdated = published.LastModified is { } uploadedAt && uploadedAt.UtcDateTime > installedAtUtc.AddMinutes(1);
+        if (!outdated)
+        {
+            WriteStamp(gameRoot, published);
+        }
+
+        return outdated;
+    }
+
+    /// <summary>
     /// Finds installed game executables for the specified game across current and legacy folders.
     /// </summary>
     public IReadOnlyList<string> FindInstalledExecutables(string gameSlug, string? installRootDirectory = null)
+    {
+        var installDirectory = FindInstallDirectory(gameSlug, installRootDirectory);
+        return installDirectory is null ? [] : ListExecutables(installDirectory);
+    }
+
+    /// <summary>The "current" folder holding a launchable install (configured location first, then legacy).</summary>
+    private static string? FindInstallDirectory(string gameSlug, string? installRootDirectory)
     {
         var candidates = new List<string>
         {
@@ -205,19 +301,51 @@ public sealed class GameInstallationService(HttpClient httpClient)
                 continue;
             }
 
-            var found = Directory
-                .EnumerateFiles(installDirectory, "*.exe", SearchOption.AllDirectories)
-                .Where(path => !IsHelperExecutable(Path.GetFileName(path)))
-                .Order(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-
-            if (found.Length > 0)
+            if (ListExecutables(installDirectory).Length > 0)
             {
-                return found;
+                return installDirectory;
             }
         }
 
-        return [];
+        return null;
+    }
+
+    private static string[] ListExecutables(string installDirectory) => Directory
+        .EnumerateFiles(installDirectory, "*.exe", SearchOption.AllDirectories)
+        .Where(path => !IsHelperExecutable(Path.GetFileName(path)))
+        .Order(StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+
+    private const string StampFileName = "build.json";
+
+    private static GameBuildStamp? ReadStamp(string gameRoot)
+    {
+        try
+        {
+            var path = Path.Combine(gameRoot, StampFileName);
+            return File.Exists(path) ? JsonSerializer.Deserialize<GameBuildStamp>(File.ReadAllText(path)) : null;
+        }
+        catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static void WriteStamp(string gameRoot, GameBuildStamp stamp)
+    {
+        if (!stamp.IsKnown)
+        {
+            return;
+        }
+
+        try
+        {
+            File.WriteAllText(Path.Combine(gameRoot, StampFileName), JsonSerializer.Serialize(stamp));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // without a stamp the next check falls back to the install date
+        }
     }
 
     /// <summary>

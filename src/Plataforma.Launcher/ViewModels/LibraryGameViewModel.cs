@@ -63,6 +63,10 @@ public partial class LibraryGameViewModel : ObservableObject
     [ObservableProperty]
     private bool isDownloading;
 
+    /// <summary>The installed copy is older than the published build; playing requires updating first.</summary>
+    [ObservableProperty]
+    private bool isUpdateAvailable;
+
     [ObservableProperty]
     private double downloadPercent;
 
@@ -115,13 +119,15 @@ public partial class LibraryGameViewModel : ObservableObject
 
     public string FavoriteGlyph => IsFavorite ? "★" : "☆";
 
-    public string PlayActionLabel => IsInstalled ? "Jogar Instalado" : "Baixar e Instalar";
+    public string PlayActionLabel => !IsInstalled ? "Baixar e Instalar" : IsUpdateAvailable ? "Atualizar e Jogar" : "Jogar Instalado";
 
     public bool CanDownloadWindows => IsOwned && IsWindowsBuildAvailable && !IsDownloading;
 
     public bool CanPlayWebGl => IsOwned && IsWebGlBuildAvailable;
 
     partial void OnIsFavoriteChanged(bool value) => OnPropertyChanged(nameof(FavoriteGlyph));
+
+    partial void OnIsUpdateAvailableChanged(bool value) => OnPropertyChanged(nameof(PlayActionLabel));
 
     partial void OnIsInstalledChanged(bool value)
     {
@@ -148,7 +154,7 @@ public partial class LibraryGameViewModel : ObservableObject
         var matchesTab = filterTab switch
         {
             "Instalados" => IsInstalled,
-            "Downloads" => IsDownloading || (IsOwned && IsWindowsBuildAvailable && !IsInstalled),
+            "Downloads" => IsDownloading || IsUpdateAvailable || (IsOwned && IsWindowsBuildAvailable && !IsInstalled),
             "Favoritos" => IsFavorite,
             _ => true
         };

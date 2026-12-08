@@ -277,6 +277,34 @@ public sealed class PlatformApiClient(HttpClient httpClient)
             ?? throw new InvalidOperationException("A resposta de acesso do jogo está vazia.");
     }
 
+    /// <summary>
+    /// Signed URL of the current build for an update check, without registering a launch. Null when the server
+    /// cannot answer (offline, older server without the endpoint, no build) — callers then skip the check.
+    /// </summary>
+    public async Task<GameBuildAccessResponse?> GetBuildCheckAsync(
+        string gameSlug,
+        string platform,
+        CancellationToken cancellationToken)
+    {
+        if (_tokens is null || string.IsNullOrWhiteSpace(_tokens.AccessToken))
+        {
+            return null;
+        }
+
+        try
+        {
+            var url = $"api/games/{Uri.EscapeDataString(gameSlug)}/build-check?platform={Uri.EscapeDataString(platform)}";
+            using var response = await _httpClient.GetAsync(url, cancellationToken);
+            return response.IsSuccessStatusCode
+                ? await response.Content.ReadFromJsonAsync<GameBuildAccessResponse>(JsonOptions, cancellationToken)
+                : null;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
     public async Task<IReadOnlyList<StoreGameCardResponse>> GetStoreGamesAsync(
         string? query,
         string? category,
