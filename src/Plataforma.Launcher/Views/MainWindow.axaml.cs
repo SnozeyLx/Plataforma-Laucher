@@ -11,6 +11,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Activated += (_, _) => (DataContext as MainViewModel)?.OnWindowActivated();
     }
 
     private void OnPlayerSearchKeyDown(object? sender, KeyEventArgs e)

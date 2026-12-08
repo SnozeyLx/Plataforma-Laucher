@@ -30,20 +30,6 @@ public sealed record WalletTransactionResponse(
     string Description,
     DateTimeOffset CreatedAtUtc);
 
-public sealed record PixChargeResponse(string BrCode, string? QrCodeImageUrl, string? PaymentLinkUrl);
-
-/// <summary>A Pix top-up. Status is Pending, Completed, Expired or Failed.</summary>
-public sealed record WalletDepositResponse(
-    Guid DepositId,
-    string Status,
-    int AmountCents,
-    DateTimeOffset CreatedAtUtc,
-    DateTimeOffset? ExpiresAtUtc,
-    DateTimeOffset? CompletedAtUtc,
-    PixChargeResponse? Pix);
-
-public sealed record CreateDepositRequest(int AmountCents);
-
 public sealed record GameReviewSummaryResponse(
     int TotalReviews,
     int PositiveReviews,

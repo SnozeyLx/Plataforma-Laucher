@@ -383,6 +383,13 @@
                                 </Grid>
                             </Button>
 
+                            <Button Classes="nav" Command="{Binding SetSectionCommand}" CommandParameter="Market">
+                                <Grid ColumnDefinitions="4,*">
+                                    <Border Width="4" Height="18" CornerRadius="2" Background="#F97316" IsVisible="{Binding IsMarketSection}"/>
+                                    <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="Mercado" FontWeight="SemiBold"/>
+                                </Grid>
+                            </Button>
+
                             <Button Classes="nav" Command="{Binding SetSectionCommand}" CommandParameter="Community">
                                 <Grid ColumnDefinitions="4,*">
                                     <Border Width="4" Height="18" CornerRadius="2" Background="#F97316" IsVisible="{Binding IsCommunitySection}"/>
@@ -394,9 +401,6 @@
                                 <Grid ColumnDefinitions="4,*,Auto">
                                     <Border Width="4" Height="18" CornerRadius="2" Background="#F97316" IsVisible="{Binding IsAchievementsSection}"/>
                                     <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="Conquistas" FontWeight="SemiBold"/>
-                                    <Border Grid.Column="2" Background="#162033" CornerRadius="6" Padding="6,1">
-                                        <TextBlock Text="Novo" FontSize="10" Foreground="#38BDF8"/>
-                                    </Border>
                                 </Grid>
                             </Button>
 
@@ -1274,6 +1278,11 @@
                             </Grid>
                         </StackPanel>
                     </ScrollViewer>
+
+                    <!-- SECTION D2: MERCADO DE ITENS -->
+                    <Panel IsVisible="{Binding IsMarketSection}">
+                        <views:MarketView DataContext="{Binding Market}"/>
+                    </Panel>
 
                     <!-- SECTION E: CARTEIRA ON FIRE -->
                     <Panel IsVisible="{Binding IsWalletSection}">

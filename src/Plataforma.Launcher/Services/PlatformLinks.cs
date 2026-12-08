@@ -37,6 +37,12 @@ public static class PlatformLinks
 
     public static Uri Wallet => new(_webBase, "carteira");
 
+    /// <summary>Wallet page with the Pix top-up already open: balance is added on the web, never in the launcher.</summary>
+    public static Uri WalletDeposit => new(_webBase, "carteira?acao=depositar");
+
+    /// <summary>Wallet page on a given tab: mercado, inventario, extrato or saques.</summary>
+    public static Uri WalletTab(string tab) => new(_webBase, $"carteira?aba={Uri.EscapeDataString(tab)}");
+
     /// <summary>Turns an asset path from the API ("/store/x.svg") into an absolute URL.</summary>
     public static Uri? ResolveAsset(string? pathOrUrl)
     {

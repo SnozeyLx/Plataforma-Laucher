@@ -6,19 +6,16 @@ using Plataforma.Launcher.Services;
 namespace Plataforma.Launcher.ViewModels;
 
 /// <summary>
-/// Checkout drawer for one game: review, payment (ON FIRE balance or a Pix top-up that completes the
-/// purchase automatically once confirmed) and receipt. Mirrors the web portal's checkout drawer.
+/// Checkout drawer for one game: review, payment with the ON FIRE balance, and receipt. The launcher never takes
+/// payments itself: when the balance is short it sends the player to the web wallet to top up.
 /// </summary>
-public sealed partial class CheckoutViewModel : ObservableObject, IDisposable
+public sealed partial class CheckoutViewModel : ObservableObject
 {
     private readonly PlatformApiClient _api;
     private readonly Func<StoreCheckoutResultResponse, Task> _onPurchased;
 
     [ObservableProperty]
     private string step = "review";
-
-    [ObservableProperty]
-    private string method = "wallet";
 
     [ObservableProperty]
     private WalletSummaryResponse? wallet;
@@ -38,8 +35,6 @@ public sealed partial class CheckoutViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private long receiptTotalCents;
 
-    private bool _methodChosenByUser;
-
     public CheckoutViewModel(
         PlatformApiClient api,
         StoreGameViewModel game,
@@ -48,15 +43,6 @@ public sealed partial class CheckoutViewModel : ObservableObject, IDisposable
         _api = api;
         _onPurchased = onPurchased;
         Game = game;
-        Pix = new PixDepositViewModel(api);
-        Pix.Completed += OnPixCompletedAsync;
-        Pix.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName is nameof(PixDepositViewModel.HasDeposit) or nameof(PixDepositViewModel.IsPending))
-            {
-                RaiseFooterState();
-            }
-        };
     }
 
     /// <summary>Raised when the drawer should close.</summary>
@@ -66,8 +52,6 @@ public sealed partial class CheckoutViewModel : ObservableObject, IDisposable
     public event Action<string>? OpenLibraryRequested;
 
     public StoreGameViewModel Game { get; }
-
-    public PixDepositViewModel Pix { get; }
 
     public int TotalCents => Game.EffectivePriceCents;
     public string TotalText => DisplayFormat.Brl(TotalCents);
@@ -82,10 +66,6 @@ public sealed partial class CheckoutViewModel : ObservableObject, IDisposable
     public bool IsStepTwoActive => IsPaymentStep || IsReceiptStep;
     public bool IsStepTwoDone => IsReceiptStep;
 
-    public bool IsWalletMethod => Method == "wallet";
-    public bool IsPixMethod => Method == "pix";
-    public bool PixAvailable => Wallet?.Limits.PixAvailable ?? false;
-
     public long? BalanceCents => Wallet?.BalanceCents;
     public string BalanceText => BalanceCents is { } balance ? DisplayFormat.Brl(balance) : "…";
     public string BalanceAfterText => BalanceCents is { } balance ? DisplayFormat.Brl(balance - TotalCents) : "…";
@@ -93,26 +73,13 @@ public sealed partial class CheckoutViewModel : ObservableObject, IDisposable
     public bool HasMissing => MissingCents > 0;
     public string MissingText => DisplayFormat.Brl(MissingCents);
 
-    /// <summary>What is missing, raised to the minimum top-up and capped at the maximum.</summary>
-    public int PixAmountCents => Wallet is null
-        ? 0
-        : (int)Math.Min(Wallet.Limits.MaxDepositCents, Math.Max(MissingCents, Wallet.Limits.MinDepositCents));
-    public string PixAmountText => DisplayFormat.Brl(PixAmountCents);
-    public bool PixLeavesChange => Wallet is not null && PixAmountCents > MissingCents;
-    public string PixMinimumText => Wallet is null ? string.Empty : DisplayFormat.Brl(Wallet.Limits.MinDepositCents);
-
-    public bool ShowMethodPicker => IsPaymentStep && !Pix.HasDeposit;
-    public bool ShowWalletPanel => ShowMethodPicker && IsWalletMethod;
-    public bool ShowPixIntro => ShowMethodPicker && IsPixMethod;
-    public bool ShowPixPanel => IsPaymentStep && Pix.HasDeposit;
     public bool ShowTotal => !IsReceiptStep;
     public bool CanPayWithWallet => !IsSubmitting && BalanceCents is not null && MissingCents == 0;
     public string PayWithWalletText => IsSubmitting ? "Processando…" : $"Pagar {TotalText} com saldo";
-    public string CreatePixText => Pix.IsCreating ? "Gerando Pix…" : $"Gerar Pix de {PixAmountText}";
     public string ReviewPrimaryText => IsFree ? (IsSubmitting ? "Liberando…" : "Resgatar grátis (R$ 0,00)") : "Ir para o pagamento";
     public string ReceiptTotalText => DisplayFormat.Brl(ReceiptTotalCents);
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
-    public bool IsWaitingPix => IsPaymentStep && Pix.IsPending;
+
 
     public async Task LoadAsync()
     {
@@ -139,55 +106,20 @@ public sealed partial class CheckoutViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void BackToReview()
-    {
-        if (!Pix.HasDeposit)
-        {
-            Step = "review";
-        }
-    }
-
-    [RelayCommand]
-    private void SelectMethod(string? value)
-    {
-        if (value == "pix" && !PixAvailable)
-        {
-            return;
-        }
-
-        _methodChosenByUser = true;
-        Method = value == "pix" ? "pix" : "wallet";
-    }
+    private void BackToReview() => Step = "review";
 
     [RelayCommand]
     private Task PayWithWalletAsync() => CompleteCheckoutAsync("wallet", "saldo ON FIRE");
 
+    /// <summary>Re-reads the balance after the player topped up on the web.</summary>
     [RelayCommand]
-    private async Task CreatePixAsync()
-    {
-        ErrorMessage = string.Empty;
-        OnPropertyChanged(nameof(CreatePixText));
-        await Pix.CreateAsync(PixAmountCents);
-        OnPropertyChanged(nameof(CreatePixText));
-        if (Pix.HasError)
-        {
-            ErrorMessage = Pix.ErrorMessage;
-        }
-    }
+    private Task RefreshBalanceAsync() => LoadAsync();
 
     [RelayCommand]
     private void Close() => CloseRequested?.Invoke();
 
     [RelayCommand]
     private void OpenLibrary() => OpenLibraryRequested?.Invoke(Game.Slug);
-
-    public void Dispose() => Pix.Dispose();
-
-    private async Task OnPixCompletedAsync(WalletDepositResponse deposit)
-    {
-        await LoadAsync();
-        await CompleteCheckoutAsync("wallet", "Pix");
-    }
 
     private async Task CompleteCheckoutAsync(string paymentMethod, string shownMethod)
     {
@@ -219,16 +151,6 @@ public sealed partial class CheckoutViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void RaiseFooterState()
-    {
-        OnPropertyChanged(nameof(ShowMethodPicker));
-        OnPropertyChanged(nameof(ShowWalletPanel));
-        OnPropertyChanged(nameof(ShowPixIntro));
-        OnPropertyChanged(nameof(ShowPixPanel));
-        OnPropertyChanged(nameof(IsWaitingPix));
-        OnPropertyChanged(nameof(CreatePixText));
-    }
-
     partial void OnStepChanged(string value)
     {
         OnPropertyChanged(nameof(IsReviewStep));
@@ -239,37 +161,17 @@ public sealed partial class CheckoutViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsStepTwoActive));
         OnPropertyChanged(nameof(IsStepTwoDone));
         OnPropertyChanged(nameof(ShowTotal));
-        RaiseFooterState();
-    }
-
-    partial void OnMethodChanged(string value)
-    {
-        OnPropertyChanged(nameof(IsWalletMethod));
-        OnPropertyChanged(nameof(IsPixMethod));
-        RaiseFooterState();
     }
 
     partial void OnWalletChanged(WalletSummaryResponse? value)
     {
-        // Pix is the default when the balance does not cover the order.
-        if (!_methodChosenByUser)
-        {
-            Method = MissingCents > 0 && PixAvailable ? "pix" : "wallet";
-        }
-
-        OnPropertyChanged(nameof(PixAvailable));
         OnPropertyChanged(nameof(BalanceCents));
         OnPropertyChanged(nameof(BalanceText));
         OnPropertyChanged(nameof(BalanceAfterText));
         OnPropertyChanged(nameof(MissingCents));
         OnPropertyChanged(nameof(HasMissing));
         OnPropertyChanged(nameof(MissingText));
-        OnPropertyChanged(nameof(PixAmountCents));
-        OnPropertyChanged(nameof(PixAmountText));
-        OnPropertyChanged(nameof(PixLeavesChange));
-        OnPropertyChanged(nameof(PixMinimumText));
         OnPropertyChanged(nameof(CanPayWithWallet));
-        OnPropertyChanged(nameof(CreatePixText));
     }
 
     partial void OnIsSubmittingChanged(bool value)

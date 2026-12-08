@@ -101,51 +101,12 @@
                                    Classes="muted"
                                    Text="Depois da compra o jogo vai direto para a sua biblioteca, pronto para baixar."/>
 
-                        <!-- Payment method -->
-                        <StackPanel IsVisible="{Binding ShowMethodPicker}" Spacing="8">
-                            <TextBlock Classes="overline" Text="FORMA DE PAGAMENTO"/>
-                            <UniformGrid Columns="3">
-                                <Button Classes="pill"
-                                        Classes.active="{Binding IsWalletMethod}"
-                                        Margin="0,0,6,0"
-                                        Padding="8,10"
-                                        CornerRadius="10"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Center"
-                                        Content="Saldo 🪙"
-                                        Command="{Binding SelectMethodCommand}"
-                                        CommandParameter="wallet"/>
-                                <Button Classes="pill"
-                                        Classes.active="{Binding IsPixMethod}"
-                                        Margin="3,0"
-                                        Padding="8,10"
-                                        CornerRadius="10"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Center"
-                                        IsEnabled="{Binding PixAvailable}"
-                                        Content="Pix"
-                                        Command="{Binding SelectMethodCommand}"
-                                        CommandParameter="pix"/>
-                                <Button Classes="pill"
-                                        Margin="6,0,0,0"
-                                        Padding="8,6"
-                                        CornerRadius="10"
-                                        HorizontalAlignment="Stretch"
-                                        HorizontalContentAlignment="Center"
-                                        IsEnabled="False">
-                                    <StackPanel>
-                                        <TextBlock Text="Cartão" HorizontalAlignment="Center"/>
-                                        <TextBlock Text="em breve" FontSize="9" HorizontalAlignment="Center"/>
-                                    </StackPanel>
-                                </Button>
-                            </UniformGrid>
-                        </StackPanel>
-
-                        <!-- Balance -->
-                        <Border Classes="inset" IsVisible="{Binding ShowWalletPanel}">
+                        <!-- Balance: the launcher only spends balance; top-ups happen on the web -->
+                        <Border Classes="inset" IsVisible="{Binding IsPaymentStep}">
                             <StackPanel Spacing="10">
+                                <TextBlock Classes="overline" Text="PAGAMENTO COM SALDO ON FIRE"/>
                                 <Grid ColumnDefinitions="*,Auto">
-                                    <TextBlock Text="Seu saldo ON FIRE" FontSize="13" Foreground="#94A3B8"/>
+                                    <TextBlock Text="Seu saldo" FontSize="13" Foreground="#94A3B8"/>
                                     <TextBlock Grid.Column="1" Text="{Binding BalanceText}" FontWeight="Bold" Foreground="#F8FAFC"/>
                                 </Grid>
                                 <Grid ColumnDefinitions="*,Auto">
@@ -155,34 +116,30 @@
                                         <TextBlock Text="{Binding BalanceAfterText}" FontWeight="Bold" Foreground="#FDA4AF" IsVisible="{Binding HasMissing}"/>
                                     </Panel>
                                 </Grid>
-                                <Border IsVisible="{Binding HasMissing}" Background="#2A1215" CornerRadius="8" Padding="10">
-                                    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#FECACA">
-                                        <Run Text="Faltam "/>
-                                        <Run Text="{Binding MissingText}" FontWeight="Bold"/>
-                                        <Run Text=". Use o Pix: a compra é concluída sozinha quando o pagamento for aprovado."/>
-                                    </TextBlock>
+                                <Border IsVisible="{Binding HasMissing}" Background="#2A1215" CornerRadius="8" Padding="12">
+                                    <StackPanel Spacing="10">
+                                        <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#FECACA">
+                                            <Run Text="Faltam "/>
+                                            <Run Text="{Binding MissingText}" FontWeight="Bold"/>
+                                            <Run Text=". Adicione saldo pelo site ON FIRE e volte aqui para concluir."/>
+                                        </TextBlock>
+                                        <Grid ColumnDefinitions="*,8,*">
+                                            <Button Classes="sky"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Center"
+                                                    Content="Adicionar saldo ↗"
+                                                    Command="{Binding $parent[Window].DataContext.OpenWalletDepositCommand}"/>
+                                            <Button Grid.Column="2"
+                                                    Classes="secondary"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Center"
+                                                    Content="↻ Já adicionei"
+                                                    Command="{Binding RefreshBalanceCommand}"/>
+                                        </Grid>
+                                    </StackPanel>
                                 </Border>
                             </StackPanel>
                         </Border>
-
-                        <!-- Pix explanation before the charge exists -->
-                        <Border Classes="inset" IsVisible="{Binding ShowPixIntro}">
-                            <StackPanel Spacing="8">
-                                <TextBlock TextWrapping="Wrap" FontSize="13" Foreground="#E2E8F0">
-                                    <Run Text="Vamos gerar um Pix de "/>
-                                    <Run Text="{Binding PixAmountText}" FontWeight="Bold" Foreground="#7DD3FC"/>
-                                    <Run Text=". Quando o banco aprovar, o valor entra no seu saldo e a compra é concluída automaticamente."/>
-                                </TextBlock>
-                                <TextBlock IsVisible="{Binding PixLeavesChange}"
-                                           Classes="muted"
-                                           Text="{Binding PixMinimumText, StringFormat='A recarga mínima é {0}; o que sobrar fica no seu saldo.'}"/>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Pix charge -->
-                        <Panel IsVisible="{Binding ShowPixPanel}">
-                            <views:PixPanel DataContext="{Binding Pix}"/>
-                        </Panel>
 
                         <!-- Receipt -->
                         <StackPanel IsVisible="{Binding IsReceiptStep}" Spacing="16">
@@ -231,7 +188,7 @@
                                 Content="{Binding ReviewPrimaryText}"
                                 Command="{Binding ReviewPrimaryCommand}"/>
 
-                        <Button IsVisible="{Binding ShowWalletPanel}"
+                        <Button IsVisible="{Binding IsPaymentStep}"
                                 Classes="primary"
                                 Padding="16,12"
                                 HorizontalAlignment="Stretch"
@@ -240,25 +197,7 @@
                                 Content="{Binding PayWithWalletText}"
                                 Command="{Binding PayWithWalletCommand}"/>
 
-                        <Button IsVisible="{Binding ShowPixIntro}"
-                                Classes="sky"
-                                Padding="16,12"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Center"
-                                IsEnabled="{Binding !Pix.IsCreating}"
-                                Content="{Binding CreatePixText}"
-                                Command="{Binding CreatePixCommand}"/>
-
-                        <StackPanel IsVisible="{Binding IsWaitingPix}" Orientation="Horizontal" Spacing="10">
-                            <Border Width="8" Height="8" CornerRadius="4" Background="#FBBF24" VerticalAlignment="Top" Margin="0,5,0,0"/>
-                            <TextBlock TextWrapping="Wrap"
-                                       MaxWidth="370"
-                                       FontSize="12"
-                                       Foreground="#CBD5E1"
-                                       Text="Aguardando o pagamento… esta tela muda sozinha quando o Pix for aprovado. Se fechar, o valor entra no seu saldo e você conclui a compra depois."/>
-                        </StackPanel>
-
-                        <Button IsVisible="{Binding ShowMethodPicker}"
+                        <Button IsVisible="{Binding IsPaymentStep}"
                                 Classes="ghost"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"

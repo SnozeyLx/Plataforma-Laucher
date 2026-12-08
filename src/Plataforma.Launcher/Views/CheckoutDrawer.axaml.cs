@@ -11,10 +11,10 @@ public partial class CheckoutDrawer : UserControl
         InitializeComponent();
     }
 
-    /// <summary>Clicking outside the drawer closes it, except while a Pix is waiting for payment.</summary>
+    /// <summary>Clicking outside the drawer closes it, except while the purchase is being submitted.</summary>
     private void OnBackdropPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (DataContext is CheckoutViewModel checkout && !checkout.IsWaitingPix && !checkout.IsSubmitting)
+        if (DataContext is CheckoutViewModel checkout && !checkout.IsSubmitting)
         {
             checkout.CloseCommand.Execute(null);
         }

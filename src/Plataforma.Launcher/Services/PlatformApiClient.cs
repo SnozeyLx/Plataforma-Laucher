@@ -684,26 +684,47 @@ public sealed class PlatformApiClient(HttpClient httpClient)
         return await response.Content.ReadFromJsonAsync<IReadOnlyList<WalletTransactionResponse>>(JsonOptions, cancellationToken) ?? [];
     }
 
-    public async Task<WalletDepositResponse> CreateDepositAsync(int amountCents, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<GameItemResponse>> GetItemsAsync(CancellationToken cancellationToken)
+    {
+        EnsureAuthenticated();
+        var response = await _httpClient.GetAsync("api/items", cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível carregar o mercado.", cancellationToken);
+        return await response.Content.ReadFromJsonAsync<IReadOnlyList<GameItemResponse>>(JsonOptions, cancellationToken) ?? [];
+    }
+
+    public async Task<InventoryResponse> GetInventoryAsync(CancellationToken cancellationToken)
+    {
+        EnsureAuthenticated();
+        var response = await _httpClient.GetAsync("api/inventory", cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível carregar seu inventário.", cancellationToken);
+        return await response.Content.ReadFromJsonAsync<InventoryResponse>(JsonOptions, cancellationToken)
+            ?? new InventoryResponse(0, 0, []);
+    }
+
+    /// <summary>Buys one new copy from the store with the wallet balance. The key makes a retry never buy twice.</summary>
+    public async Task<ItemPurchaseResponse> BuyItemFromStoreAsync(string itemSlug, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        EnsureAuthenticated();
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"api/items/{Uri.EscapeDataString(itemSlug)}/purchase?quantity=1");
+        request.Headers.Add("Idempotency-Key", idempotencyKey);
+        var response = await _httpClient.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível comprar este item.", cancellationToken);
+        return await response.Content.ReadFromJsonAsync<ItemPurchaseResponse>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("A resposta da compra está vazia.");
+    }
+
+    /// <summary>Buys the cheapest player listing of an item, never paying more than the given unit price.</summary>
+    public async Task<BulkMarketPurchaseResponse> BuyCheapestListingAsync(string itemSlug, int maxUnitPriceCents, CancellationToken cancellationToken)
     {
         EnsureAuthenticated();
         var response = await _httpClient.PostAsJsonAsync(
-            "api/wallet/deposits",
-            new CreateDepositRequest(amountCents),
+            "api/market/listings/buy-cheapest",
+            new BuyCheapestRequest(itemSlug, 1, maxUnitPriceCents),
             JsonOptions,
             cancellationToken);
-        await EnsureSuccessAsync(response, "Não foi possível gerar o Pix.", cancellationToken);
-        return await response.Content.ReadFromJsonAsync<WalletDepositResponse>(JsonOptions, cancellationToken)
-            ?? throw new InvalidOperationException("A resposta do Pix está vazia.");
-    }
-
-    public async Task<WalletDepositResponse> GetDepositAsync(Guid depositId, CancellationToken cancellationToken)
-    {
-        EnsureAuthenticated();
-        var response = await _httpClient.GetAsync($"api/wallet/deposits/{depositId}", cancellationToken);
-        await EnsureSuccessAsync(response, "Não foi possível consultar o Pix.", cancellationToken);
-        return await response.Content.ReadFromJsonAsync<WalletDepositResponse>(JsonOptions, cancellationToken)
-            ?? throw new InvalidOperationException("A resposta do Pix está vazia.");
+        await EnsureSuccessAsync(response, "Não foi possível comprar no mercado.", cancellationToken);
+        return await response.Content.ReadFromJsonAsync<BulkMarketPurchaseResponse>(JsonOptions, cancellationToken)
+            ?? throw new InvalidOperationException("A resposta da compra está vazia.");
     }
 
     public async Task<GameReviewPageResponse> GetReviewsAsync(

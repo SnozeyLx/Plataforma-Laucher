@@ -301,6 +301,8 @@ public partial class MainViewModel : ObservableObject
 
     public WalletViewModel Wallet { get; }
 
+    public MarketViewModel Market { get; }
+
     public bool HasTopSellers => TopSellers.Count > 0;
     public bool HasContinuePlaying => ContinuePlaying.Count > 0;
     public bool HasHeroGame => HeroGame is not null;
@@ -367,6 +369,8 @@ public partial class MainViewModel : ObservableObject
     public bool IsDownloadsSection => ActiveSection == "Downloads";
     public bool IsCommunitySection => ActiveSection == "Community";
     public bool IsWalletSection => ActiveSection == "Wallet";
+
+    public bool IsMarketSection => ActiveSection == "Market";
     public bool IsProfileSettingsSection => ActiveSection == "ProfileSettings";
     public bool IsAchievementsSection => ActiveSection == "Achievements";
 
@@ -450,7 +454,8 @@ public partial class MainViewModel : ObservableObject
         _chatRealtime.ConnectionStateChanged += connected =>
             Dispatcher.UIThread.Post(() => IsChatRealtimeConnected = connected);
 
-        Wallet = new WalletViewModel(apiClient, PushToast);
+        Wallet = new WalletViewModel(apiClient);
+        Market = new MarketViewModel(apiClient, Wallet, PushToast);
         _heroTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
         _heroTimer.Tick += (_, _) => MoveHero(1);
 
@@ -538,6 +543,11 @@ public partial class MainViewModel : ObservableObject
         if (section == "Wallet" && IsAuthenticated)
         {
             _ = Wallet.RefreshAsync();
+        }
+
+        if (section == "Market" && IsAuthenticated)
+        {
+            _ = Market.RefreshAsync();
         }
 
         if (section == "Achievements" && IsAuthenticated)
@@ -782,6 +792,7 @@ public partial class MainViewModel : ObservableObject
         CloseCheckout();
         GameDetail = null;
         Wallet.Clear();
+        Market.Clear();
         CanOpenStudioDashboard = false;
         Toasts.Clear();
         ContinuePlaying.Clear();
@@ -1075,7 +1086,6 @@ public partial class MainViewModel : ObservableObject
         if (Checkout is { } current)
         {
             current.CloseRequested -= CloseCheckout;
-            current.Dispose();
         }
 
         Checkout = null;
@@ -1110,6 +1120,34 @@ public partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenWalletWeb() => OpenExternalHttpsUrl(PlatformLinks.Wallet);
+
+    /// <summary>Opens the web wallet with the top-up dialog: the launcher never takes payments itself.</summary>
+    [RelayCommand]
+    private void OpenWalletDeposit() => OpenExternalHttpsUrl(PlatformLinks.WalletDeposit);
+
+    /// <summary>Opens a web wallet tab (mercado, inventario, extrato, saques) for what the launcher does not do.</summary>
+    [RelayCommand]
+    private void OpenWalletWebTab(string? tab) => OpenExternalHttpsUrl(PlatformLinks.WalletTab(string.IsNullOrWhiteSpace(tab) ? "mercado" : tab));
+
+    /// <summary>The player came back to the launcher (maybe from topping up on the web): refresh what shows money.</summary>
+    public void OnWindowActivated()
+    {
+        if (!IsAuthenticated)
+        {
+            return;
+        }
+
+        _ = Wallet.RefreshIfStaleAsync();
+        if (IsMarketSection)
+        {
+            _ = Market.RefreshIfStaleAsync();
+        }
+
+        if (Checkout is { } checkout && IsCheckoutOpen)
+        {
+            _ = checkout.LoadAsync();
+        }
+    }
 
     [RelayCommand]
     private void DismissToast(ToastViewModel? toast)
@@ -3249,6 +3287,7 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsDownloadsSection));
         OnPropertyChanged(nameof(IsCommunitySection));
         OnPropertyChanged(nameof(IsWalletSection));
+        OnPropertyChanged(nameof(IsMarketSection));
         OnPropertyChanged(nameof(IsProfileSettingsSection));
         OnPropertyChanged(nameof(IsAchievementsSection));
     }
