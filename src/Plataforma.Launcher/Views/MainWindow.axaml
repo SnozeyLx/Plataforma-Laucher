@@ -301,9 +301,19 @@
                         </Button>
 
                         <Button Classes="secondary"
+                                Classes.active="{Binding IsFriendsOpen}"
                                 Padding="10,6"
-                                Content="💬 Social"
-                                Command="{Binding ToggleSocialDrawerCommand}"/>
+                                ToolTip.Tip="Amigos e conversas"
+                                Command="{Binding ToggleSocialDrawerCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="👥"/>
+                                <TextBlock Text="Amigos" FontSize="12"/>
+                                <TextBlock IsVisible="{Binding HasFriendsBadge}" Text="{Binding FriendsBadgeText}" FontSize="10" Foreground="#22C55E" VerticalAlignment="Center"/>
+                                <Border IsVisible="{Binding HasFriendsAlert}" Background="#F97316" CornerRadius="10" Padding="6,1">
+                                    <TextBlock Text="{Binding FriendsAlertText}" FontSize="10" FontWeight="Bold" Foreground="#0A0E17"/>
+                                </Border>
+                            </StackPanel>
+                        </Button>
 
                         <Border Background="#162033"
                                 BorderBrush="#1F2937"
@@ -339,7 +349,7 @@
             </Border>
 
             <!-- ROW 1: 3-COLUMN WORKSPACE -->
-            <Grid Grid.Row="1" ColumnDefinitions="232,*,Auto">
+            <Grid Grid.Row="1" ColumnDefinitions="232,*">
                 <!-- COL 0: SIDEBAR -->
                 <Border Grid.Column="0"
                         Background="#111827"
@@ -393,7 +403,7 @@
                             <Button Classes="nav" Command="{Binding SetSectionCommand}" CommandParameter="Community">
                                 <Grid ColumnDefinitions="4,*">
                                     <Border Width="4" Height="18" CornerRadius="2" Background="#F97316" IsVisible="{Binding IsCommunitySection}"/>
-                                    <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="Comunidade &amp; Social" FontWeight="SemiBold"/>
+                                    <TextBlock Grid.Column="1" Margin="8,0,0,0" Text="Comunidade" FontWeight="SemiBold"/>
                                 </Grid>
                             </Button>
 
@@ -946,209 +956,7 @@
                     <!-- ====================================================
                          SECTION D: COMUNIDADE & SOCIAL (4 TABS + CHAT 1:1)
                          ==================================================== -->
-                    <Grid IsVisible="{Binding IsCommunitySection}" ColumnDefinitions="340,*" Margin="20">
-                        <Border Grid.Column="0"
-                                Background="#111827"
-                                BorderBrush="#1F2937"
-                                BorderThickness="1"
-                                CornerRadius="12"
-                                Padding="14"
-                                Margin="0,0,14,0">
-                            <Grid RowDefinitions="Auto,Auto,*">
-                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,10">
-                                    <Button Classes="secondary" Padding="10,6" Content="Amigos" Command="{Binding SetSocialTabCommand}" CommandParameter="Amigos"/>
-                                    <Button Classes="secondary" Padding="10,6" Content="Buscar" Command="{Binding SetSocialTabCommand}" CommandParameter="Buscar"/>
-                                    <Button Classes="secondary" Padding="10,6" Content="Pedidos" Command="{Binding SetSocialTabCommand}" CommandParameter="Pedidos"/>
-                                    <Button Classes="secondary" Padding="10,6" Content="Bloq." Command="{Binding SetSocialTabCommand}" CommandParameter="Bloqueados"/>
-                                </StackPanel>
-
-                                <TextBlock Grid.Row="1"
-                                           Text="{Binding SocialFeedbackMessage}"
-                                           TextWrapping="Wrap"
-                                           FontSize="12"
-                                           Foreground="#38BDF8"
-                                           Margin="0,0,0,8"/>
-
-                                <ScrollViewer Grid.Row="2">
-                                    <StackPanel Spacing="10">
-                                        <!-- TAB AMIGOS -->
-                                        <ItemsControl IsVisible="{Binding IsSocialTabFriends}" ItemsSource="{Binding Friends}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="#162033" CornerRadius="10" Padding="10" Margin="0,0,0,8">
-                                                        <Grid ColumnDefinitions="Auto,*,Auto">
-                                                            <Border Width="34" Height="34" CornerRadius="17" ClipToBounds="True" Background="#0A0E17">
-                                                                <Image Source="{Binding AvatarBitmap}" Width="34" Height="34" Stretch="UniformToFill"/>
-                                                            </Border>
-                                                            <Button Grid.Column="1"
-                                                                    Classes="ghost"
-                                                                    Padding="10,2"
-                                                                    HorizontalContentAlignment="Left"
-                                                                    Command="{Binding $parent[Window].DataContext.SelectChatFriendCommand}"
-                                                                    CommandParameter="{Binding}">
-                                                                <StackPanel>
-                                                                    <TextBlock Text="{Binding PlayerName}" FontSize="13" FontWeight="Bold" Foreground="#F8FAFC"/>
-                                                                    <TextBlock Text="{Binding PresenceText}" FontSize="11" Foreground="{Binding PresenceColor}"/>
-                                                                </StackPanel>
-                                                            </Button>
-                                                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                                                                <Button Classes="ghost"
-                                                                        Content="Remover"
-                                                                        FontSize="10"
-                                                                        Foreground="#FBBF24"
-                                                                        Command="{Binding $parent[Window].DataContext.RemoveFriendCommand}"
-                                                                        CommandParameter="{Binding}"/>
-                                                                <Button Classes="ghost"
-                                                                        Content="Bloquear"
-                                                                        FontSize="10"
-                                                                        Foreground="#F87171"
-                                                                        Command="{Binding $parent[Window].DataContext.BlockFriendCommand}"
-                                                                        CommandParameter="{Binding}"/>
-                                                            </StackPanel>
-                                                        </Grid>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-
-                                        <!-- TAB BUSCAR -->
-                                        <StackPanel IsVisible="{Binding IsSocialTabSearch}" Spacing="10">
-                                            <Grid ColumnDefinitions="*,Auto">
-                                                <TextBox Classes="input"
-                                                         PlaceholderText="Gamertag (mín. 3 letras)..."
-                                                         KeyDown="OnPlayerSearchKeyDown"
-                                                         Text="{Binding SocialSearchQuery}"/>
-                                                <Button Grid.Column="1"
-                                                        Margin="8,0,0,0"
-                                                        Classes="primary"
-                                                        Content="Buscar"
-                                                        Command="{Binding SearchPlayersCommand}"/>
-                                            </Grid>
-                                            <ItemsControl ItemsSource="{Binding SocialSearchResults}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Border Background="#162033" CornerRadius="8" Padding="10" Margin="0,0,0,6">
-                                                            <Grid ColumnDefinitions="*,Auto">
-                                                                <TextBlock Text="{Binding PlayerName}" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                                                                <Button Grid.Column="1"
-                                                                        Classes="primary"
-                                                                        Padding="10,5"
-                                                                        Content="{Binding InviteButtonText}"
-                                                                        Command="{Binding $parent[Window].DataContext.SendFriendRequestCommand}"
-                                                                        CommandParameter="{Binding}"/>
-                                                            </Grid>
-                                                        </Border>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
-
-                                        <!-- TAB PEDIDOS -->
-                                        <StackPanel IsVisible="{Binding IsSocialTabRequests}" Spacing="10">
-                                            <TextBlock Text="RECEBIDOS" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
-                                            <ItemsControl ItemsSource="{Binding IncomingFriendRequests}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Border Background="#162033" CornerRadius="8" Padding="10" Margin="0,0,0,6">
-                                                            <StackPanel Spacing="6">
-                                                                <TextBlock Text="{Binding PlayerName}" FontWeight="Bold"/>
-                                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                                    <Button Classes="primary" Padding="10,4" Content="Aceitar" Command="{Binding $parent[Window].DataContext.AcceptFriendRequestCommand}" CommandParameter="{Binding}"/>
-                                                                    <Button Classes="secondary" Padding="10,4" Content="Recusar" Command="{Binding $parent[Window].DataContext.DeclineFriendRequestCommand}" CommandParameter="{Binding}"/>
-                                                                </StackPanel>
-                                                            </StackPanel>
-                                                        </Border>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-
-                                            <TextBlock Text="ENVIADOS" FontSize="11" FontWeight="Bold" Foreground="#94A3B8" Margin="0,8,0,0"/>
-                                            <ItemsControl ItemsSource="{Binding OutgoingFriendRequests}">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <Border Background="#162033" CornerRadius="8" Padding="10" Margin="0,0,0,6">
-                                                            <Grid ColumnDefinitions="*,Auto">
-                                                                <TextBlock Text="{Binding PlayerName}" VerticalAlignment="Center"/>
-                                                                <Button Grid.Column="1" Classes="ghost" Content="Cancelar" Command="{Binding $parent[Window].DataContext.CancelFriendRequestCommand}" CommandParameter="{Binding}"/>
-                                                            </Grid>
-                                                        </Border>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </StackPanel>
-
-                                        <!-- TAB BLOQUEADOS -->
-                                        <ItemsControl IsVisible="{Binding IsSocialTabBlocked}" ItemsSource="{Binding BlockedPlayers}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Border Background="#162033" CornerRadius="8" Padding="10" Margin="0,0,0,6">
-                                                        <Grid ColumnDefinitions="*,Auto">
-                                                            <TextBlock Text="{Binding PlayerName}" VerticalAlignment="Center"/>
-                                                            <Button Grid.Column="1" Classes="secondary" Padding="10,4" Content="Desbloquear" Command="{Binding $parent[Window].DataContext.UnblockPlayerCommand}" CommandParameter="{Binding}"/>
-                                                        </Grid>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </ScrollViewer>
-                            </Grid>
-                        </Border>
-
-                        <!-- CHAT 1:1 PANEL -->
-                        <Border Grid.Column="1"
-                                Background="#111827"
-                                BorderBrush="#1F2937"
-                                BorderThickness="1"
-                                CornerRadius="12"
-                                Padding="18">
-                            <Grid RowDefinitions="Auto,*,Auto">
-                                <StackPanel Spacing="4">
-                                    <TextBlock Text="{Binding CurrentChatHeader}" FontSize="16" FontWeight="Bold" Foreground="#F8FAFC"/>
-                                    <TextBlock Text="Convites de partida ocorrem apenas dentro do próprio jogo." FontSize="11" Foreground="#64748B"/>
-                                </StackPanel>
-
-                                <ScrollViewer Grid.Row="1" Margin="0,14">
-                                    <ItemsControl ItemsSource="{Binding ChatMessages}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="{Binding BubbleBackground}"
-                                                        CornerRadius="10"
-                                                        Padding="12,8"
-                                                        Margin="0,0,0,8">
-                                                    <StackPanel Spacing="3">
-                                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                                            <TextBlock Text="{Binding SenderName}" FontSize="11" FontWeight="Bold" Foreground="#F8FAFC"/>
-                                                            <TextBlock Text="{Binding TimestampLabel}" FontSize="10" Foreground="#CBD5E1"/>
-                                                        </StackPanel>
-                                                        <TextBlock Text="{Binding Content}" TextWrapping="Wrap" FontSize="13" Foreground="#F8FAFC"/>
-                                                    </StackPanel>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-
-                                <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto">
-                                    <TextBox Classes="input"
-                                             PlaceholderText="Enviar mensagem para amigo..."
-                                             MaxLength="2000"
-                                             KeyDown="OnChatInputKeyDown"
-                                             Text="{Binding ChatDraftText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                    <TextBlock Grid.Column="1"
-                                               Margin="10,0"
-                                               VerticalAlignment="Center"
-                                               FontSize="11"
-                                               Foreground="#64748B"
-                                               Text="{Binding ChatCharacterCounter}"/>
-                                    <Button Grid.Column="2"
-                                            Classes="primary"
-                                            Content="Enviar"
-                                            Command="{Binding SendChatMessageCommand}"/>
-                                </Grid>
-                            </Grid>
-                        </Border>
-                    </Grid>
+                    <views:CommunityView IsVisible="{Binding IsCommunitySection}"/>
 
                     <!-- ====================================================
                          SECTION: CONQUISTAS (PLATAFORMA + JOGOS)
@@ -1512,93 +1320,6 @@
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>
-
-                <!-- COL 2: DOCKABLE SOCIAL / CHAT SIDEBAR -->
-                <Border Grid.Column="2"
-                        Width="296"
-                        Background="#111827"
-                        BorderBrush="#1F2937"
-                        BorderThickness="1,0,0,0"
-                        Padding="14">
-                    <Border.IsVisible>
-                        <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding Path="IsSocialDrawerVisible"/>
-                            <Binding Path="!IsCommunitySection"/>
-                        </MultiBinding>
-                    </Border.IsVisible>
-                    <Grid RowDefinitions="Auto,*,Auto">
-                        <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
-                            <TextBlock Text="AMIGOS &amp; CHAT" FontSize="12" FontWeight="Black" LetterSpacing="0.8" Foreground="#F8FAFC" VerticalAlignment="Center"/>
-                            <Button Grid.Column="1" Classes="ghost" Padding="6,2" Content="Expandir" Foreground="#38BDF8" Command="{Binding SetSectionCommand}" CommandParameter="Community"/>
-                        </Grid>
-
-                        <ScrollViewer Grid.Row="1">
-                            <ItemsControl ItemsSource="{Binding Friends}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Classes="ghost"
-                                                HorizontalAlignment="Stretch"
-                                                HorizontalContentAlignment="Left"
-                                                Padding="8,8"
-                                                Command="{Binding $parent[Window].DataContext.SelectChatFriendCommand}"
-                                                CommandParameter="{Binding}">
-                                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                                <Border Width="30" Height="30" CornerRadius="15" ClipToBounds="True" Background="#162033">
-                                                    <Image Source="{Binding AvatarBitmap}" Width="30" Height="30" Stretch="UniformToFill"/>
-                                                </Border>
-                                                <StackPanel Grid.Column="1" Margin="10,0" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding PlayerName}" FontSize="12" FontWeight="SemiBold" Foreground="#F8FAFC"/>
-                                                    <TextBlock Text="{Binding PresenceText}" FontSize="10" Foreground="{Binding PresenceColor}"/>
-                                                </StackPanel>
-                                                <Border Grid.Column="2"
-                                                        IsVisible="{Binding HasUnread}"
-                                                        Background="#F97316"
-                                                        CornerRadius="8"
-                                                        Padding="6,1"
-                                                        VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding UnreadCount}" FontSize="10" FontWeight="Bold" Foreground="#0A0E17"/>
-                                                </Border>
-                                            </Grid>
-                                        </Button>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
-
-                        <!-- Quick Inline 1:1 Chat Box when friend selected -->
-                        <Border Grid.Row="2"
-                                IsVisible="{Binding HasSelectedChatFriend}"
-                                Background="#162033"
-                                BorderBrush="#1F2937"
-                                BorderThickness="1"
-                                CornerRadius="10"
-                                Padding="10"
-                                Margin="0,12,0,0">
-                            <StackPanel Spacing="8">
-                                <TextBlock Text="{Binding CurrentChatHeader}" FontSize="11" FontWeight="Bold" Foreground="#38BDF8"/>
-                                <ScrollViewer MaxHeight="180">
-                                    <ItemsControl ItemsSource="{Binding ChatMessages}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="{Binding BubbleBackground}" CornerRadius="6" Padding="8,5" Margin="0,0,0,4">
-                                                    <StackPanel>
-                                                        <TextBlock Text="{Binding SenderName}" FontSize="10" FontWeight="Bold" Foreground="#E2E8F0"/>
-                                                        <TextBlock Text="{Binding Content}" TextWrapping="Wrap" FontSize="11" Foreground="#F8FAFC"/>
-                                                    </StackPanel>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <TextBox Classes="input" Padding="8,6" FontSize="11" MaxLength="2000" PlaceholderText="Mensagem..." KeyDown="OnChatInputKeyDown" Text="{Binding ChatDraftText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
-                                    <Button Grid.Column="1" Margin="6,0,0,0" Classes="primary" Padding="10,6" Content="▶" Command="{Binding SendChatMessageCommand}"/>
-                                </Grid>
-                                <TextBlock Text="Convites de partida ocorrem dentro do jogo." FontSize="9" Foreground="#64748B"/>
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-                </Border>
             </Grid>
 
             <!-- ROW 2: PERSISTENT BOTTOM DOWNLOAD BAR -->
@@ -1691,6 +1412,9 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+
+        <!-- Friends: floating panel under the top bar; stays open while the player uses the launcher -->
+        <views:FriendsPanel IsVisible="{Binding IsFriendsOpen}" Margin="0,58,0,0"/>
 
         <!-- Notifications Overlay Drawer -->
         <!-- Light-dismiss: clicking the dimmed area closes it (the update gate and the friends chat do not) -->

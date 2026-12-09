@@ -279,7 +279,7 @@ public partial class MainViewModel : ObservableObject
     private int unreadNotificationsCount;
 
     [ObservableProperty]
-    private bool isSocialDrawerVisible = true;
+    private bool isSocialDrawerVisible;
 
     [ObservableProperty]
     private string selectedSettingsSubTab = "Perfil";
@@ -302,6 +302,8 @@ public partial class MainViewModel : ObservableObject
     public WalletViewModel Wallet { get; }
 
     public MarketViewModel Market { get; }
+
+    public CommunityViewModel Community { get; }
 
     public bool HasTopSellers => TopSellers.Count > 0;
     public bool HasContinuePlaying => ContinuePlaying.Count > 0;
@@ -456,6 +458,8 @@ public partial class MainViewModel : ObservableObject
 
         Wallet = new WalletViewModel(apiClient);
         Market = new MarketViewModel(apiClient, Wallet, PushToast);
+        Community = new CommunityViewModel(apiClient);
+        HookFriendsPanel();
         _heroTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
         _heroTimer.Tick += (_, _) => MoveHero(1);
 
@@ -550,6 +554,11 @@ public partial class MainViewModel : ObservableObject
             _ = Market.RefreshAsync();
         }
 
+        if (section == "Community")
+        {
+            _ = Community.RefreshIfStaleAsync();
+        }
+
         if (section == "Achievements" && IsAuthenticated)
         {
             _ = LoadPlatformAchievementsAsync();
@@ -626,6 +635,12 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Esc closes panels opened just to look (notifications, checkout); never the update gate or chat.</summary>
     public bool DismissLightOverlay()
     {
+        if (HasFriendsDialog)
+        {
+            CloseFriendsDialog();
+            return true;
+        }
+
         if (IsNotificationsDrawerOpen)
         {
             IsNotificationsDrawerOpen = false;
@@ -3072,7 +3087,11 @@ public partial class MainViewModel : ObservableObject
         TrayStateInvalidated?.Invoke();
     }
 
-    partial void OnIsAuthenticatedChanged(bool value) => TrayStateInvalidated?.Invoke();
+    partial void OnIsAuthenticatedChanged(bool value)
+    {
+        TrayStateInvalidated?.Invoke();
+        OnPropertyChanged(nameof(IsFriendsOpen));
+    }
 
     private static StoreGameViewModel MapStoreGameCard(StoreGameCardResponse card)
     {

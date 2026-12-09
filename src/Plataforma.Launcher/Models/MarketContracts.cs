@@ -55,3 +55,19 @@ public sealed record BuyCheapestRequest(string ItemSlug, int Quantity, int MaxUn
 
 /// <summary>Result of buying listings from other players.</summary>
 public sealed record BulkMarketPurchaseResponse(int Requested, int Bought, long SpentCents, long BalanceCents);
+
+/// <summary>One community feed post. Kind: Update, Launch, Upcoming, Sale or Items.</summary>
+public sealed record CommunityPostResponse(
+    string Id,
+    string Kind,
+    string Title,
+    string Body,
+    IReadOnlyList<string> Highlights,
+    string GameSlug,
+    string GameTitle,
+    string? GameIconUrl,
+    string? ImageUrl,
+    string? StudioName,
+    string? StudioSlug,
+    string? StudioLogoUrl,
+    DateTimeOffset PublishedAtUtc);

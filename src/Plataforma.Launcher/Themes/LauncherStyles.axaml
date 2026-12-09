@@ -143,6 +143,42 @@
         <Setter Property="Foreground" Value="#FDBA74"/>
     </Style>
 
+    <!-- Floating panels and dialogs (friends, chat) -->
+    <Style Selector="Border.floatpanel">
+        <Setter Property="Background" Value="#0F1624"/>
+        <Setter Property="BorderBrush" Value="#263247"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="14"/>
+        <Setter Property="BoxShadow" Value="0 16 40 0 #99000000"/>
+    </Style>
+
+    <!-- Friend row: whole row clickable, highlighted on hover -->
+    <Style Selector="Button.friendrow">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Padding" Value="6,6"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.friendrow:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="#162033"/>
+    </Style>
+
+    <!-- Destructive confirmation -->
+    <Style Selector="Button.danger">
+        <Setter Property="Background" Value="#DC2626"/>
+        <Setter Property="Foreground" Value="#FFFFFF"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="14,9"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="#EF4444"/>
+        <Setter Property="Foreground" Value="#FFFFFF"/>
+    </Style>
+
     <!-- Card that reacts to hover (store tiles) -->
     <Style Selector="Button.tile">
         <Setter Property="Background" Value="#111827"/>

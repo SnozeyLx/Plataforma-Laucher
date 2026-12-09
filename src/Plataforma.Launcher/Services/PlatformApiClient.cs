@@ -684,6 +684,17 @@ public sealed class PlatformApiClient(HttpClient httpClient)
         return await response.Content.ReadFromJsonAsync<IReadOnlyList<WalletTransactionResponse>>(JsonOptions, cancellationToken) ?? [];
     }
 
+    /// <summary>Platform news (update notes, releases, upcoming launches, promotions, new items), newest first.</summary>
+    public async Task<IReadOnlyList<CommunityPostResponse>> GetCommunityFeedAsync(string? gameSlug, CancellationToken cancellationToken)
+    {
+        var path = string.IsNullOrWhiteSpace(gameSlug)
+            ? "api/community/feed?limit=60"
+            : $"api/community/feed?limit=60&game={Uri.EscapeDataString(gameSlug)}";
+        var response = await _httpClient.GetAsync(path, cancellationToken);
+        await EnsureSuccessAsync(response, "Não foi possível carregar as novidades da comunidade.", cancellationToken);
+        return await response.Content.ReadFromJsonAsync<IReadOnlyList<CommunityPostResponse>>(JsonOptions, cancellationToken) ?? [];
+    }
+
     public async Task<IReadOnlyList<GameItemResponse>> GetItemsAsync(CancellationToken cancellationToken)
     {
         EnsureAuthenticated();

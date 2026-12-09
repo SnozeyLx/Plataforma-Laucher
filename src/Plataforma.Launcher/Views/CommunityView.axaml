@@ -1,0 +1,207 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Plataforma.Launcher.ViewModels"
+             xmlns:controls="using:Plataforma.Launcher.Controls"
+             x:Class="Plataforma.Launcher.Views.CommunityView"
+             x:DataType="vm:MainViewModel"
+             x:CompileBindings="False">
+    <!-- DataContext: MainViewModel (the feed lives in Community; friends and navigation in the main view model) -->
+    <ScrollViewer Padding="24,20">
+        <StackPanel Spacing="18">
+            <!-- Hero -->
+            <Border CornerRadius="16" BorderBrush="#1F2937" BorderThickness="1" Padding="26,22">
+                <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                        <GradientStop Color="#0F172A" Offset="0"/>
+                        <GradientStop Color="#1E2A5A" Offset="0.55"/>
+                        <GradientStop Color="#0F3B37" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.Background>
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="overline" Text="COMUNIDADE ON FIRE" Foreground="#7DD3FC"/>
+                        <TextBlock Text="O que está rolando nos seus jogos" FontSize="24" FontWeight="Black" Foreground="#F8FAFC"/>
+                        <TextBlock Classes="muted" TextWrapping="Wrap" MaxWidth="620"
+                                   Text="Atualizações, lançamentos, promoções e itens novos direto das produtoras. Tudo num feed só."/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="secondary" VerticalAlignment="Center" Content="↻ Atualizar"
+                            Command="{Binding Community.RefreshCommand}"/>
+                </Grid>
+            </Border>
+
+            <!-- Filters -->
+            <StackPanel Spacing="10">
+                <ItemsControl ItemsSource="{Binding Community.GameChips}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Classes="gamechip" Classes.active="{Binding IsActive}" Margin="0,0,8,0" Content="{Binding Label}"
+                                    Command="{Binding $parent[UserControl].DataContext.Community.SelectGameCommand}" CommandParameter="{Binding}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding Community.KindChips}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Classes="pill" Classes.active="{Binding IsActive}" Margin="0,0,6,0" Content="{Binding Label}"
+                                    Command="{Binding $parent[UserControl].DataContext.Community.SelectKindCommand}" CommandParameter="{Binding}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,20,300">
+                <!-- Feed -->
+                <StackPanel Spacing="14">
+                    <TextBlock IsVisible="{Binding Community.IsLoading}" Classes="muted" Text="Carregando novidades..."/>
+                    <Border IsVisible="{Binding Community.HasError}" Classes="card">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Não deu para carregar o feed agora" FontWeight="Bold" Foreground="#F8FAFC"/>
+                            <TextBlock Classes="muted" Text="{Binding Community.ErrorMessage}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                    <Border IsVisible="{Binding Community.HasNoPosts}" Classes="card" Padding="28">
+                        <StackPanel Spacing="8" HorizontalAlignment="Center">
+                            <TextBlock Text="📣" FontSize="36" HorizontalAlignment="Center"/>
+                            <TextBlock Text="Nenhuma novidade por aqui ainda" FontWeight="Black" Foreground="#F8FAFC" HorizontalAlignment="Center"/>
+                            <TextBlock Classes="muted" Text="Quando as produtoras publicarem algo, aparece neste feed." HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <ItemsControl ItemsSource="{Binding Community.Posts}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Classes="itemcard" Margin="0,0,0,14" ClipToBounds="True">
+                                    <StackPanel>
+                                        <Border Height="3" Background="{Binding KindColor}"/>
+                                        <StackPanel Margin="18,14,18,16" Spacing="10">
+                                            <!-- Author line -->
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <Border Width="38" Height="38" CornerRadius="9" ClipToBounds="True" Background="#162033">
+                                                    <Grid>
+                                                        <TextBlock Text="{Binding GameInitial}" FontWeight="Black" Foreground="#94A3B8"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        <controls:RemoteImage Url="{Binding GameIconUrl}"/>
+                                                    </Grid>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Spacing="1">
+                                                    <TextBlock Text="{Binding GameTitle}" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                                    <TextBlock Text="{Binding Byline}" FontSize="11" Foreground="#64748B"/>
+                                                </StackPanel>
+                                                <Border Grid.Column="2" VerticalAlignment="Center" CornerRadius="6" Padding="8,3" Background="#0A0E17"
+                                                        BorderBrush="{Binding KindColor}" BorderThickness="1">
+                                                    <TextBlock FontSize="10" FontWeight="Black" Foreground="{Binding KindColor}">
+                                                        <Run Text="{Binding KindGlyph}"/>
+                                                        <Run Text=" "/>
+                                                        <Run Text="{Binding KindLabel}"/>
+                                                    </TextBlock>
+                                                </Border>
+                                            </Grid>
+
+                                            <TextBlock Text="{Binding Title}" FontSize="19" FontWeight="Black" Foreground="#F8FAFC" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Body}" FontSize="13" Foreground="#CBD5E1" TextWrapping="Wrap"/>
+
+                                            <ItemsControl IsVisible="{Binding HasHighlights}" ItemsSource="{Binding Highlights}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Grid ColumnDefinitions="16,*" Margin="0,2">
+                                                            <TextBlock Text="•" Foreground="#F97316" FontWeight="Black"/>
+                                                            <TextBlock Grid.Column="1" Text="{Binding}" FontSize="13" Foreground="#E2E8F0" TextWrapping="Wrap"/>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+
+                                            <Border IsVisible="{Binding HasImage}" Height="200" CornerRadius="10" ClipToBounds="True" Background="#0B111C">
+                                                <controls:RemoteImage Url="{Binding ImageUrl}"/>
+                                            </Border>
+
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <Button Classes="secondary" IsVisible="{Binding OpensStore}" Content="{Binding ActionLabel}"
+                                                        Command="{Binding $parent[UserControl].DataContext.OpenGamePageBySlugCommand}"
+                                                        CommandParameter="{Binding GameSlug}"/>
+                                                <Button Classes="secondary" IsVisible="{Binding OpensMarket}" Content="{Binding ActionLabel}"
+                                                        Command="{Binding $parent[UserControl].DataContext.SetSectionCommand}"
+                                                        CommandParameter="Market"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <!-- Sidebar -->
+                <StackPanel Grid.Column="2" Spacing="14">
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Classes="overline" Text="AMIGOS"/>
+                                <TextBlock Grid.Column="1" Text="{Binding FriendsBadgeText}" FontSize="11" Foreground="#22C55E"/>
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding OnlineFriends}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="4,4"
+                                                Command="{Binding $parent[UserControl].DataContext.OpenChatWithCommand}" CommandParameter="{Binding}">
+                                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                                <Panel Width="30" Height="30">
+                                                    <Border CornerRadius="15" ClipToBounds="True" Background="#162033">
+                                                        <Image Source="{Binding AvatarBitmap}" Stretch="UniformToFill"/>
+                                                    </Border>
+                                                    <Border Width="10" Height="10" CornerRadius="5" Background="#22C55E" BorderBrush="#111827" BorderThickness="2"
+                                                            HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                                                </Panel>
+                                                <TextBlock Text="{Binding PlayerName}" FontWeight="SemiBold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock IsVisible="{Binding !HasOnlineFriends}" Classes="muted" Text="Nenhum amigo online agora."/>
+                            <Button Classes="secondary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                    Content="👥 Abrir amigos" Command="{Binding OpenFriendsCommand}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="card" IsVisible="{Binding Community.HasUpcoming}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="overline" Text="📅 EM BREVE"/>
+                            <ItemsControl ItemsSource="{Binding Community.Upcoming}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="4,6"
+                                                Command="{Binding $parent[UserControl].DataContext.OpenGamePageBySlugCommand}" CommandParameter="{Binding GameSlug}">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Text="{Binding Title}" FontWeight="Bold" Foreground="#F8FAFC" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding Body}" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" MaxLines="2"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="card">
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="overline" Text="DICA"/>
+                            <TextBlock Classes="muted" TextWrapping="Wrap"
+                                       Text="Siga as produtoras na loja para receber os avisos de atualização e promoção nas suas notificações."/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
